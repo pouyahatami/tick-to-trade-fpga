@@ -38,6 +38,8 @@ Flag conflicts and update the lower-priority source.
   Name only the ports that differ, for example `.*, .tx_word(boot_tx_word)`. Use `.port(signal)`
   for every port only when no signal names match.
 - Keep clocked and combinational logic clearly separated.
+- Cross clock domains only through a named synchronizer module. Never sample a signal from another
+  clock domain with a bare flop.
 - Use nonblocking assignments in sequential logic.
 - Use the same file header in every source file.
 - Keep the module comment to one line that states what the module does. Put the explanation,
@@ -55,6 +57,12 @@ Flag conflicts and update the lower-priority source.
 Run the smallest relevant test first, then the complete available regression. Verification is expected to grow through directed simulation, protocol conformance, differential model checking, constrained-random testing, formal properties, timing closure, and on-board tests.
 
 A feature is incomplete until intended timing and failure behavior are tested.
+
+Do not report a test as passed unless it ran to completion. Read the simulator log, not just the
+exit code. If a tool is missing or a flow cannot run, report that and the exact command attempted.
+
+For a bug fix, first show the test failing on the unfixed RTL. When the RTL and the Python model
+disagree, fix the RTL unless the model is shown to be wrong; in that case fix the model and say why.
 
 Keep testbenches under `tb/`. Name each testbench after the module it tests with a `_tb` suffix,
 for example `hdr_check_tb.sv` for `hdr_check`.
