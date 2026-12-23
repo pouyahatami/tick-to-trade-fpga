@@ -1,0 +1,7 @@
+# Store and check out text files with LF endings on every OS
+* text=auto eol=lf
+
+# Never touch line endings in binary files
+*.png binary
+*.pcap binary
+*.pcapng binary
