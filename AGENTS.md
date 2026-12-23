@@ -14,7 +14,7 @@ When information conflicts, use this order:
 
 1. Official protocol specifications (NASDAQ ITCH 5.0, MoldUDP64, IEEE 802.3, IPv4, UDP), AMD device and board documentation, and the checked-out taxi source.
 2. RTL, tests, formal properties, constraints, and build configuration in this repository.
-3. Accepted specifications: `ARCHITECTURE.md` and documents under `docs/`.
+3. Accepted specifications: `ARCHITECTURE.md` and the module documents, which are kept outside this repository.
 4. Proposals, estimates, and old notes.
 
 Flag conflicts and update the lower-priority source.
@@ -22,11 +22,20 @@ Flag conflicts and update the lower-priority source.
 ## Non-negotiable rules
 
 - Do not change the top-level module name or port list without an explicit interface decision and matching updates to the constraints (`.xdc`), the testbench, and documentation.
-- Write every document as a Markdown (`.md`) file in this repository.
+- Write every document as a Markdown (`.md`) file.
+- Do not commit or push module documents, the `.md` files that explain one block, such as `pkt_filter.md`, or their diagrams. They crowd the repository. Keep them in the planning folder outside it. `ARCHITECTURE.md` and its diagrams stay in the repository.
 - Add or update tests with behavioral changes.
 - Specify cycle timing, clock domain, stalls, reset behavior, FIFO boundaries, and pin direction for externally visible behavior.
 - Never present an estimate as a synthesis, timing, formal, or on-board result, including latency.
 - Do not commit generated build products, such as Vivado run directories, bitstreams, simulator builds, and waveforms.
+
+## Diagrams
+
+- Ask the user before generating any diagram. Say what it will show, and wait for approval.
+- Make diagrams in documents as images in the Excalidraw hand-drawn style: the Excalidraw font,
+  thin black lines, and a white background. Do not use ASCII or Mermaid diagrams.
+- Keep the diagrams of committed documents under `docs/images/`. Commit the `.png` that the document shows and the
+  `.excalidraw` source with the same name, so the diagram can be edited later.
 
 ## RTL style
 
@@ -43,10 +52,10 @@ Flag conflicts and update the lower-priority source.
 - Use nonblocking assignments in sequential logic.
 - Use the same file header in every source file.
 - Keep the module comment to one line that states what the module does. Put the explanation,
-  such as address decoding, latency, and key constraints, in a Markdown document under `docs/`,
+  such as address decoding, latency, and key constraints, in the module document,
   not in the source file.
 - Avoid multi-line comments. Use one only when a short comment cannot capture a non-obvious
-  constraint, such as a timing hazard, and move any longer explanation to the Markdown document.
+  constraint, such as a timing hazard, and move any longer explanation to the module document.
 - Give comments full sentences and explain intent or constraints, not obvious syntax.
 - Do not end a code comment with a period. Periods between sentences inside a comment stay.
 - Prefer lines at or below 100 characters.
@@ -65,7 +74,7 @@ For a bug fix, first show the test failing on the unfixed RTL. When the RTL and 
 disagree, fix the RTL unless the model is shown to be wrong; in that case fix the model and say why.
 
 Keep testbenches under `tb/`. Name each testbench after the module it tests with a `_tb` suffix,
-for example `hdr_check_tb.sv` for `hdr_check`.
+for example `pkt_filter_tb.sv` for `pkt_filter`.
 
 Give testbench tasks, functions, and their arguments clear names that state what they do or
 hold, for example `expected_match` or `test_name`. Do not use vague or abbreviated names such as

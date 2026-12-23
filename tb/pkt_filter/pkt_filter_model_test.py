@@ -1,14 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Pouya Hatami
-# SPDX-License-Identifier: Apache-2.0
 
-"""Unit tests for the hdr_check reference model, using frames packed field by field"""
+"""Unit tests for the pkt_filter reference model, using frames packed field by field"""
 
 import ipaddress
 import struct
 
 import pytest
 
-from hdr_check_model import Reason, check_frame
+from pkt_filter_model import Reason, check_frame
 
 FEED_IP = "233.54.12.111"
 FEED_PORT = 26477

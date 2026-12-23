@@ -1,7 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Pouya Hatami
-# SPDX-License-Identifier: Apache-2.0
 
-"""Reference model of hdr_check that decides whether one whole frame is kept or dropped"""
+"""Reference model of pkt_filter that decides whether one whole frame is kept or dropped"""
 
 import ipaddress
 from dataclasses import dataclass

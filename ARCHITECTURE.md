@@ -32,40 +32,12 @@ Both come from CPU design:
 
 ## 2. Blocks
 
-```
- RX clock: recovered from the incoming signal, 161 MHz
- ==========================================================
-
-   SFP+ in
-      |
-      v
-   PCS/MAC RX (taxi)
-      |
-      v
-   hdr_check --> mold_rx --> realign --> itch_decode
-                                              |
-                       +----------------------+
-                       |                      |
-                       v                      v
-                    op_fifo                trigger
-                       |                    ^   |
-                       v                    |   |
-                   book_core -- best bid ---+   |
-                     ^   |                      |
-             restore |   | old values           |
-                     |   v                      |
-                    undo_log                    | go, commit
-                                                |
- ===============================================|==========
- TX clock: from the board's reference, 161 MHz  |
-                                                v
-   SFP+ out <-- PCS/MAC TX (taxi) <------- order_tx
-```
+![Block diagram: market data enters through SFP+ and passes through PCS/MAC RX, pkt_filter, mold_rx, realign and itch_decode. itch_decode feeds op_fifo and trigger. op_fifo feeds book_core, which exchanges old values with undo_log and sends the best bid to trigger. trigger crosses to the TX clock with go and commit into order_tx, then PCS/MAC TX and SFP+ out](docs/images/architecture_blocks.png)
 
 | Block | What it does |
 | --- | --- |
 | PCS/MAC RX and TX | taxi's open-source 10G Ethernet core. RX turns the serial line into 8 bytes per clock and flags a bad frame checksum on the last word. TX does the reverse. |
-| `hdr_check` | Drops frames that are not our feed (wrong destination IP or UDP port). |
+| `pkt_filter` | Drops frames that are not our feed (wrong destination IP or UDP port). |
 | `mold_rx` | Checks the feed's sequence numbers and flags a gap, which means a packet was lost. |
 | `realign` | Shifts each ITCH message so it starts at byte 0. |
 | `itch_decode` | Extracts fields, sending each one on as soon as it arrives instead of waiting for the whole message. |
@@ -81,6 +53,25 @@ Both come from CPU design:
 **No backpressure.** taxi's RX delivers one 64-bit word per cycle at 161.13 MHz on AXI-Stream, and nothing downstream may stall it: `tready` is tied high. Every block must accept a word every cycle, like a CPU pipeline with no stall signal.
 
 **The checksum comes last.** A frame's FCS is its last 4 bytes, so the MAC reports a bad frame on `tuser` with the final word (`tlast`). By then every message in the frame has been parsed. Sections 4 and 6 deal with the consequences.
+
+**`pkt_filter`** keeps a frame only if it is IPv4 UDP sent to the feed's destination IP and port.
+The hardware needs a word counter, some comparators, and one bit that remembers whether every
+check so far has passed. The answer is known in word 4 (bytes 32 to 39, which hold the port). A
+frame that ends before then never matches.
+
+We control the sender, our own PC, so `pkt_filter` supports only one header layout: a 14-byte
+Ethernet header, a 20-byte IPv4 header and an 8-byte UDP header, 42 bytes in all. Any program
+that sends our feed must follow two rules:
+
+1. **No VLAN tags.** Feed frames use the plain 14-byte Ethernet header, with EtherType 0x0800 at
+   bytes 12 to 13. A VLAN tag adds 4 bytes and shifts every later field, including the
+   destination IP and port. `pkt_filter` drops tagged frames because bytes 12 to 13 hold 0x8100.
+2. **No IP options.** Feed frames use the plain 20-byte IPv4 header, so byte 14 is 0x45. Options
+   make the header longer and shift the UDP port. `pkt_filter` drops these frames because byte 14
+   is not 0x45.
+
+Both kinds of frame are legal. Dropping them is our deliberate simplification, not a rule from
+the standards.
 
 **`mold_rx`** reads the MoldUDP64 header, which carries a sequence number and a message count. A jump in the sequence number means a lost packet, and the book cannot be trusted until the missing messages are recovered.
 
@@ -280,12 +271,21 @@ With speculation, the frame starts before the decision is made, so "first bit ou
 - **Real packet framing.** NASDAQ's files contain messages, not packets, so packet sizes are assumed.
 - **Timing at 161 MHz on the K26.** Not tried yet: the local Vivado 2026.1 has no Zynq UltraScale+ device support installed.
 - **How Eurex treats a frame aborted with a corrupted FCS.** Circular 116/25 doesn't say.
+- **How the board sets the feed address and port.** `pkt_filter` keeps a packet only when its
+  destination IP and UDP port equal two config inputs, so those inputs must hold what the sender
+  uses. Either fix them in the top-level design, which means a rebuild to change feeds, or have
+  the K26's ARM processor write them to registers at startup. `pkt_filter` assumes they don't
+  change while traffic flows, so a register write must happen while the link is idle. Decide
+  when the top level is built.
 
 ## Glossary
 
 | Term | Meaning |
 | --- | --- |
 | FCS | Frame check sequence: the 4-byte CRC at the end of every Ethernet frame. |
+| EtherType | The 2 bytes at bytes 12 to 13 of an Ethernet frame that say what comes next: 0x0800 means IPv4. |
+| VLAN tag | Optional 4 bytes after the MAC addresses that put a frame on one virtual network. A tagged frame has 0x8100 where the EtherType would be. |
+| IP options | Optional extra fields at the end of the IPv4 header. Byte 14 gives the IP version and header length: 0x45 means version 4 with no options. |
 | PCS, MAC | The Ethernet layers above the transceiver. The PCS does 64b/66b encoding, as in Aurora. The MAC handles frames and the FCS. |
 | GTH, SFP+ | The FPGA's serial transceiver, and the pluggable cage the cable plugs into. |
 | taxi | Open-source FPGA Ethernet library (successor to verilog-ethernet) that supplies the PCS and MAC. |
