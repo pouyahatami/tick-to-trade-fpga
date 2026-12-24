@@ -55,23 +55,30 @@ Both come from CPU design:
 **The checksum comes last.** A frame's FCS is its last 4 bytes, so the MAC reports a bad frame on `tuser` with the final word (`tlast`). By then every message in the frame has been parsed. Sections 4 and 6 deal with the consequences.
 
 **`pkt_filter`** keeps a frame only if it is IPv4 UDP sent to the feed's destination IP and port.
-The hardware needs a word counter, some comparators, and one bit that remembers whether every
-check so far has passed. The answer is known in word 4 (bytes 32 to 39, which hold the port). A
-frame that ends before then never matches.
+The hardware needs a word counter, some comparators, one bit that remembers whether a VLAN tag was
+seen, and one bit that remembers whether every check so far has passed. A frame that ends before
+its port arrives never matches.
 
-We control the sender, our own PC, so `pkt_filter` supports only one header layout: a 14-byte
-Ethernet header, a 20-byte IPv4 header and an 8-byte UDP header, 42 bytes in all. Any program
-that sends our feed must follow two rules:
+**The test data is recorded, not live.** Our own PC replays it over the cable, in two forms:
 
-1. **No VLAN tags.** Feed frames use the plain 14-byte Ethernet header, with EtherType 0x0800 at
-   bytes 12 to 13. A VLAN tag adds 4 bytes and shifts every later field, including the
-   destination IP and port. `pkt_filter` drops tagged frames because bytes 12 to 13 hold 0x8100.
-2. **No IP options.** Feed frames use the plain 20-byte IPv4 header, so byte 14 is 0x45. Options
-   make the header longer and shift the UDP port. `pkt_filter` drops these frames because byte 14
-   is not 0x45.
+1. **Captured NASDAQ packets** (`.pcap`), sent exactly as recorded, headers included.
+2. **NASDAQ's full-day files**, which hold messages without headers. Our program adds the headers.
 
-Both kinds of frame are legal. Dropping them is our deliberate simplification, not a rule from
-the standards.
+Captured ITCH 5.0 packets carry a VLAN tag, so `pkt_filter` accepts two header layouts:
+
+| Layout | Ethernet | IPv4 | UDP | Total | Port checked in |
+| --- | --- | --- | --- | --- | --- |
+| Untagged | 14 | 20 | 8 | 42 bytes | Word 4 |
+| One VLAN tag | 18 | 20 | 8 | 46 bytes | Word 5 |
+
+- **One VLAN tag (0x8100 at bytes 12 to 13) is accepted.** Every later field is then 4 bytes
+  further on. The tag number is ignored. A frame with two tags is dropped.
+- **IP options are not accepted.** The byte that holds the IP version and header length must be
+  0x45, which means a 20-byte header. Longer headers are legal, but no captured NASDAQ packet we
+  measured had one.
+
+The MoldUDP64 header starts in word 5 in both layouts, at byte 42 or byte 46. `pkt_filter` passes
+one bit along with the frame so that `mold_rx` knows which.
 
 **`mold_rx`** reads the MoldUDP64 header, which carries a sequence number and a message count. A jump in the sequence number means a lost packet, and the book cannot be trusted until the missing messages are recovered.
 
@@ -90,6 +97,8 @@ Price is the last field of an Add Order. For an Add Order that is the only messa
 | 8 | 64 to 66 | Message type, stock |
 | 10 | 83 to 87 | Side, shares |
 | 12 | 96 to 99 | Price |
+
+These positions are for an untagged packet. With a VLAN tag every field is 4 bytes later, so the shares finish in word 11 while the price is still in word 12. Starting on shares would then save one word less. The timing below has not been reworked for tagged packets.
 
 Without speculation, the order cannot start until word 12 has arrived and the price has been compared.
 
@@ -268,7 +277,7 @@ With speculation, the frame starts before the decision is made, so "first bit ou
 ## 10. Open questions
 
 - **Peak live orders over a full day.** The sizes above come from the first minutes after the open, and 2025-11-28 was a shortened session. Rerun `tools/itch_study.cpp` on a full day.
-- **Real packet framing.** NASDAQ's files contain messages, not packets, so packet sizes are assumed.
+- **Real packet framing.** NASDAQ's full-day files contain messages, not packets, so packet sizes are assumed when we build them. The 36 consecutive captured packets we have (2023-08-22, 09:30) carry 1 to 3 messages each, which is too few to generalise from.
 - **Timing at 161 MHz on the K26.** Not tried yet: the local Vivado 2026.1 has no Zynq UltraScale+ device support installed.
 - **How Eurex treats a frame aborted with a corrupted FCS.** Circular 116/25 doesn't say.
 - **How the board sets the feed address and port.** `pkt_filter` keeps a packet only when its
