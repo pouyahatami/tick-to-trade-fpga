@@ -134,3 +134,17 @@ vsim -c -lib build/questa/pkt_filter pkt_filter_tb -l build/questa/pkt_filter.lo
 
 - Stop if `vlog` reports an error. `vsim` would then run the last build that worked.
 - The Questa Starter license runs one simulation at a time, so do not run simulations in parallel.
+
+Models of the blocks after `pkt_filter`, and the packet program, tests:
+
+```powershell
+.venv\Scripts\python.exe -m pytest tb/models tools
+```
+
+Packets from a NASDAQ day file. The first two commands need `g++` in WSL and write to `build/`:
+
+```powershell
+wsl g++ -O2 -Wall -Wextra -o build/extract_stock tools/extract_stock.cpp
+wsl bash -c "gzip -dc /mnt/c/Projects/HFT/data/12302019.NASDAQ_ITCH50.gz | build/extract_stock SPY > build/day/spy_20191230.itch"
+.venv\Scripts\python.exe tools/day_to_packets.py build/day/spy_20191230.itch build/day/spy_open.pcap --end 09:31
+```
