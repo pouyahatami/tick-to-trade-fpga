@@ -8,6 +8,7 @@ module pkt_filter_tb;
 
     // The RX clock of the 10 Gb/s MAC, 161.13 MHz
     localparam realtime CLOCK_PERIOD = 6.206ns;
+    localparam int NO_RESET = -1;
     localparam int LARGEST_SET_PRINTED_IN_FULL = 40;
     localparam int LARGEST_FAILURE_COUNT_PRINTED = 5;
 
@@ -15,7 +16,8 @@ module pkt_filter_tb;
         NO_GAPS,
         GAPS_AROUND_PORT_WORDS,
         ONE_IDLE_IN_33,
-        RANDOM_GAPS
+        RANDOM_GAPS,
+        LONG_PAUSES
     } gap_mode_t;
 
     typedef struct {
@@ -33,14 +35,8 @@ module pkt_filter_tb;
     logic [7:0]  s_axis_tkeep = '0;
     logic        s_axis_tvalid = 1'b0;
     logic        s_axis_tlast = 1'b0;
-    logic        s_axis_tuser = 1'b0;
     logic [31:0] cfg_dst_ip = '0;
     logic [15:0] cfg_dst_port = '0;
-    logic [63:0] m_axis_tdata;
-    logic [7:0]  m_axis_tkeep;
-    logic        m_axis_tvalid;
-    logic        m_axis_tlast;
-    logic        m_axis_tuser;
     logic        m_match_valid;
     logic        m_match;
     logic        m_has_vlan_tag;
@@ -61,18 +57,21 @@ module pkt_filter_tb;
     int driven_word_index = 0;
 
     int words_since_idle = 0;
+
+    // Drives X on everything the design must not look at
+    logic drive_unknowns = 1'b0;
+
     int expected_match_count = 0;
     int expected_drop_count = 0;
     int packets_sent = 0;
 
-    // What the design was given on the previous rising edge, which it must now be sending
+    // What the design was given on the previous rising edge, and its match for that word. The match
+    // must be there with the word, and the VLAN tag and the counters one cycle later
     logic        reset_seen = 1'b0;
     logic        previous_rst;
-    logic [63:0] previous_tdata;
-    logic [7:0]  previous_tkeep;
     logic        previous_tvalid;
-    logic        previous_tlast;
-    logic        previous_tuser;
+    logic        previous_match_valid;
+    logic        previous_match;
     int          previous_packet_index;
     int          previous_word_index;
 
@@ -87,7 +86,6 @@ module pkt_filter_tb;
     logic observed_verdict_held;
 
     int cycles_compared = 0;
-    int stream_mismatches = 0;
     int counter_mismatches = 0;
     int packets_checked = 0;
     int wrong_verdicts = 0;
@@ -133,20 +131,8 @@ module pkt_filter_tb;
         end
     endtask
 
-    // The output must be the input of one cycle earlier. Data only matters while tvalid is high
-    task automatic compare_stream_with_previous_input();
-        logic expected_tvalid;
-        logic same_word;
-        expected_tvalid = previous_tvalid && !previous_rst;
-        same_word = {m_axis_tdata, m_axis_tkeep, m_axis_tlast, m_axis_tuser}
-                    === {previous_tdata, previous_tkeep, previous_tlast, previous_tuser};
-        cycles_compared++;
-        if (m_axis_tvalid !== expected_tvalid || (expected_tvalid && !same_word)) begin
-            stream_mismatches++;
-        end
-    endtask
-
     task automatic compare_counters_with_verdicts_sent();
+        cycles_compared++;
         if (previous_rst) begin
             current_expected_match_count = 0;
             current_expected_drop_count = 0;
@@ -169,15 +155,15 @@ module pkt_filter_tb;
             observed_verdict_held = 1'b1;
         end
         if (observed_verdict_word >= 0) begin
-            if ({m_match_valid, m_match, m_has_vlan_tag}
+            if ({previous_match_valid, previous_match, m_has_vlan_tag}
                 !== {1'b1, observed_match, observed_vlan_tag}) begin
                 observed_verdict_held = 1'b0;
             end
-        end else if (m_match_valid !== 1'b0) begin
+        end else if (previous_match_valid !== 1'b0) begin
             observed_verdict_word = word_index;
-            observed_match = m_match;
+            observed_match = previous_match;
             observed_vlan_tag = m_has_vlan_tag;
-            observed_verdict_held = m_match_valid;
+            observed_verdict_held = previous_match_valid;
         end
         if (word_index == packet.word_count - 1) begin
             check_packet_verdict(packet);
@@ -186,7 +172,6 @@ module pkt_filter_tb;
 
     always @(posedge clk) begin
         if (reset_seen) begin
-            compare_stream_with_previous_input();
             compare_counters_with_verdicts_sent();
             if (previous_tvalid && !previous_rst) begin
                 observe_verdict(packets[previous_packet_index], previous_word_index);
@@ -194,11 +179,9 @@ module pkt_filter_tb;
         end
         reset_seen = reset_seen | rst;
         previous_rst = rst;
-        previous_tdata = s_axis_tdata;
-        previous_tkeep = s_axis_tkeep;
         previous_tvalid = s_axis_tvalid;
-        previous_tlast = s_axis_tlast;
-        previous_tuser = s_axis_tuser;
+        previous_match_valid = m_match_valid;
+        previous_match = m_match;
         previous_packet_index = driven_packet_index;
         previous_word_index = driven_word_index;
     end
@@ -211,7 +194,7 @@ module pkt_filter_tb;
             s_axis_tdata = {$urandom, $urandom};
             s_axis_tkeep = 8'($urandom);
             s_axis_tlast = 1'($urandom);
-            s_axis_tuser = 1'($urandom);
+            if (drive_unknowns) {s_axis_tdata, s_axis_tkeep, s_axis_tlast} = 'x;
             words_since_idle = 0;
         end
     endtask
@@ -224,12 +207,15 @@ module pkt_filter_tb;
                 if (words_since_idle == 32) send_idle_cycles(1);
             RANDOM_GAPS:
                 if ($urandom_range(2) == 0) send_idle_cycles($urandom_range(3, 1));
+            LONG_PAUSES:
+                send_idle_cycles(100);
             default: ;
         endcase
     endtask
 
+    // A reset on one of the words lasts 1 cycle, so the next word already counts again
     task automatic send_words(input int packet_index, input int word_count,
-                              input gap_mode_t gap_mode, input logic bad_frame);
+                              input gap_mode_t gap_mode, input int reset_word_index = NO_RESET);
         packet_t packet;
         packet = packets[packet_index];
         for (int word_index = 0; word_index < word_count; word_index++) begin
@@ -239,25 +225,27 @@ module pkt_filter_tb;
             s_axis_tdata = tdata_words[packet.first_word + word_index];
             s_axis_tkeep = tkeep_words[packet.first_word + word_index];
             s_axis_tlast = word_index == packet.word_count - 1;
-            s_axis_tuser = s_axis_tlast && bad_frame;
+            rst = word_index == reset_word_index;
+            if (rst) {expected_match_count, expected_drop_count} = '0;
+            for (int column = 0; column < 8; column++) begin
+                if (drive_unknowns && !s_axis_tkeep[column]) s_axis_tdata[8 * column +: 8] = 'x;
+            end
             driven_packet_index = packet_index;
             driven_word_index = word_index;
             words_since_idle++;
         end
     endtask
 
-    task automatic send_packet(input int packet_index, input gap_mode_t gap_mode,
-                               input logic bad_frame);
-        send_words(packet_index, packets[packet_index].word_count, gap_mode, bad_frame);
+    task automatic send_packet(input int packet_index, input gap_mode_t gap_mode);
+        send_words(packet_index, packets[packet_index].word_count, gap_mode);
         packets_sent++;
         if (packets[packet_index].expected_match) expected_match_count++;
         else expected_drop_count++;
     endtask
 
-    task automatic send_all_packets(input gap_mode_t gap_mode, input int idle_cycles_between,
-                                    input logic bad_frame);
+    task automatic send_all_packets(input gap_mode_t gap_mode, input int idle_cycles_between);
         foreach (packets[packet_index]) begin
-            send_packet(packet_index, gap_mode, bad_frame);
+            send_packet(packet_index, gap_mode);
             send_idle_cycles(idle_cycles_between);
         end
     endtask
@@ -332,7 +320,6 @@ module pkt_filter_tb;
     task automatic begin_loaded_test();
         apply_reset();
         cycles_compared = 0;
-        stream_mismatches = 0;
         counter_mismatches = 0;
         packets_sent = 0;
         packets_checked = 0;
@@ -351,91 +338,128 @@ module pkt_filter_tb;
         check_equal("packets checked", packets_checked, packets_sent);
         $display("  %s  wrong verdicts: %0d of %0d", wrong_verdicts == 0 ? "pass" : "FAIL",
                  wrong_verdicts, packets_checked);
-        check_equal($sformatf("cycles of %0d where the output is not the input 1 cycle earlier",
-                              cycles_compared), stream_mismatches, 0);
         check_equal($sformatf("cycles of %0d where the counters do not include the verdict sent",
                               cycles_compared), counter_mismatches, 0);
     endtask
 
     initial begin
-        logic capture_found;
+        logic  capture_found;
+        string tail_set_names[2];
+        tail_set_names = '{"vectors_tails_untagged.txt", "vectors_tails_tagged.txt"};
 
         // Test 1, Ethernet, IPv4 and UDP: each directed packet sent alone
         $display("Test 1: Ethernet, IPv4 and UDP, each directed packet sent alone");
         start_test("vectors_directed.txt");
-        send_all_packets(NO_GAPS, 8, 1'b0);
+        send_all_packets(NO_GAPS, 8);
         finish_test();
 
         // Test 2, Ethernet, IPv4 and UDP: the directed packets sent back to back
         $display("Test 2: Ethernet, IPv4 and UDP, directed packets sent back to back");
         start_test("vectors_directed.txt");
-        send_all_packets(NO_GAPS, 0, 1'b0);
+        send_all_packets(NO_GAPS, 0);
         finish_test();
 
         // Test 3, AXI-Stream: idle cycles before each of words 3 to 6, around the IP and port
         $display("Test 3: AXI-Stream, idle cycles around the IP and port words");
         start_test("vectors_directed.txt");
-        send_all_packets(GAPS_AROUND_PORT_WORDS, 0, 1'b0);
+        send_all_packets(GAPS_AROUND_PORT_WORDS, 0);
         finish_test();
 
         // Test 4, AXI-Stream: one idle cycle in 33, as the MAC delivers a full link
         $display("Test 4: AXI-Stream, one idle cycle in 33");
         start_test("vectors_directed.txt");
-        send_all_packets(ONE_IDLE_IN_33, 0, 1'b0);
+        send_all_packets(ONE_IDLE_IN_33, 0);
         finish_test();
 
         // Test 5, AXI-Stream: random idle cycles inside and between packets
         $display("Test 5: AXI-Stream, random idle cycles");
         start_test("vectors_directed.txt");
-        send_all_packets(RANDOM_GAPS, 0, 1'b0);
+        send_all_packets(RANDOM_GAPS, 0);
         finish_test();
 
         // Test 6, Ethernet, IPv4 and UDP: every header bit flipped and every cut-off length
         $display("Test 6: Ethernet, IPv4 and UDP, every header bit flipped, every cut-off length");
         start_test("vectors_header_sweep.txt");
-        send_all_packets(NO_GAPS, 0, 1'b0);
+        send_all_packets(NO_GAPS, 0);
         finish_test();
 
         // Test 7, register control: a second feed address and port
         $display("Test 7: register control, a second feed address and port");
         start_test("vectors_second_feed.txt");
-        send_all_packets(NO_GAPS, 0, 1'b0);
+        send_all_packets(NO_GAPS, 0);
         finish_test();
 
-        // Test 8, Ethernet: the bad-frame flag passes through and does not change the verdicts
-        $display("Test 8: Ethernet, bad-frame flag on the last word of every packet");
+        // Test 8, register control: reset clears the counters and forgets a half-sent packet
+        $display("Test 8: register control, reset clears the counters and a half-sent packet");
         start_test("vectors_directed.txt");
-        send_all_packets(NO_GAPS, 0, 1'b1);
-        finish_test();
-
-        // Test 9, register control: reset clears the counters and forgets a half-sent packet
-        $display("Test 9: register control, reset clears the counters and a half-sent packet");
-        start_test("vectors_directed.txt");
-        send_all_packets(NO_GAPS, 0, 1'b0);
+        send_all_packets(NO_GAPS, 0);
         check_counters("before reset");
         apply_reset();
         check_counters("after reset");
-        send_words(0, 3, NO_GAPS, 1'b0);
+        send_words(0, 3, NO_GAPS);
         apply_reset();
-        send_packet(0, NO_GAPS, 1'b0);
+        send_packet(0, NO_GAPS);
         finish_test();
 
-        // Test 10, Ethernet, IPv4 and UDP: a long random run with random idle cycles
-        $display("Test 10: Ethernet, IPv4 and UDP, long random run with random idle cycles");
+        // Test 9, Ethernet, IPv4 and UDP: a long random run with random idle cycles
+        $display("Test 9: Ethernet, IPv4 and UDP, long random run with random idle cycles");
         start_test("vectors_random.txt");
-        send_all_packets(RANDOM_GAPS, 0, 1'b0);
+        send_all_packets(RANDOM_GAPS, 0);
         finish_test();
 
-        // Test 11, Ethernet, IPv4 and UDP: recorded NASDAQ packets, if the capture is present
-        $display("Test 11: Ethernet, IPv4 and UDP, recorded NASDAQ packets");
+        // Test 10, Ethernet, IPv4 and UDP: recorded NASDAQ packets, if the capture is present
+        $display("Test 10: Ethernet, IPv4 and UDP, recorded NASDAQ packets");
         load_packet_set("vectors_capture.txt", capture_found);
         if (capture_found) begin
             begin_loaded_test();
-            send_all_packets(ONE_IDLE_IN_33, 0, 1'b0);
+            send_all_packets(ONE_IDLE_IN_33, 0);
             finish_test();
         end else begin
             $display("  SKIP  vectors_capture.txt is not present");
         end
+
+        // Test 11, register control: a reset on every word, released in the middle of the packet
+        $display("Test 11: register control, 1-cycle reset on every word of a packet");
+        foreach (tail_set_names[set_index]) begin
+            start_test(tail_set_names[set_index]);
+            for (int word_count = 1; word_count < packets.size(); word_count++) begin
+                send_packet(0, NO_GAPS);
+                send_words(0, word_count, NO_GAPS, word_count - 1);
+                // The rest of the packet looks like a packet of its own
+                send_packet(word_count, NO_GAPS);
+                send_packet(0, NO_GAPS);
+            end
+            finish_test();
+        end
+
+        // Test 12, AXI-Stream: X on every input that has no meaning in that cycle
+        $display("Test 12: AXI-Stream, X while tvalid is low and in unused bytes");
+        drive_unknowns = 1'b1;
+        start_test("vectors_header_sweep.txt");
+        send_all_packets(RANDOM_GAPS, 0);
+        finish_test();
+        drive_unknowns = 1'b0;
+
+        // Test 13, AXI-Stream: 100 idle cycles before every word
+        $display("Test 13: AXI-Stream, 100 idle cycles before every word");
+        start_test("vectors_directed.txt");
+        send_all_packets(LONG_PAUSES, 0);
+        finish_test();
+
+        // Test 14, Ethernet: the longest packets, 1-byte packets, other tags and hidden headers
+        $display("Test 14: Ethernet, longest and shortest packets, other tags, hidden headers");
+        start_test("vectors_edge.txt");
+        send_all_packets(NO_GAPS, 0);
+        finish_test();
+
+        // Test 15, IPv4 and UDP: a feed address and port of all 0 bits, then of all 1 bits
+        $display("Test 15: IPv4 and UDP, feed address and port of all 0 and all 1 bits");
+        start_test("vectors_zero_feed.txt");
+        send_all_packets(NO_GAPS, 0);
+        finish_test();
+        start_test("vectors_ones_feed.txt");
+        send_all_packets(NO_GAPS, 0);
+        finish_test();
 
         $display("%s: %0d of %0d checks failed", failed_checks == 0 ? "PASS" : "FAIL",
                  failed_checks, total_checks);

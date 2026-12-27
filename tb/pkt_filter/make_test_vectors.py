@@ -21,6 +21,12 @@ TAGGED_PORT_WORD = 5
 SECOND_FEED_IP = "10.200.3.77"
 SECOND_FEED_PORT = 0x8E41
 
+# Feeds whose bytes are all 0 or all 1, where an empty or missing field could match by accident
+EXTREME_FEEDS = (("zero", "0.0.0.0", 0), ("ones", "255.255.255.255", 0xFFFF))
+
+# The largest Ethernet frame with a VLAN tag, and a jumbo frame, both without the checksum
+LONG_FRAME_BYTES = (1518, 9000)
+
 UNTAGGED_HEADER_BYTES = 42
 TAGGED_HEADER_BYTES = 46
 
@@ -104,6 +110,60 @@ def header_sweep_frames() -> list[NamedFrame]:
     return named_frames
 
 
+def edge_frames() -> list[NamedFrame]:
+    """Return long packets, other tag types and headers that sit where they do not count"""
+    named_frames = []
+    for tagged in (False, True):
+        kind = "Tagged" if tagged else "Untagged"
+        good = good_frame(FEED_IP, FEED_PORT, tagged)
+        other = good_frame(FEED_IP, FEED_PORT + 1, tagged)
+        for frame_bytes in LONG_FRAME_BYTES:
+            # Whole packets inside the payload start on a word, like a real packet
+            for name, outer, inner in (("good, bad ones inside", good, other),
+                                       ("wrong port, good ones inside", other, good)):
+                frame = outer.ljust(96, b"\0") + inner.ljust(96, b"\0") * (frame_bytes // 96)
+                named_frames.append((f"{kind}, {frame_bytes} bytes, {name}", frame[:frame_bytes]))
+        named_frames.extend((f"{kind}, packet {number} of 3 of 1 byte", good[:1])
+                            for number in range(1, 4))
+        named_frames.append((f"{kind}, good after the packets of 1 byte", good))
+        ip_header = (TAGGED_HEADER_BYTES if tagged else UNTAGGED_HEADER_BYTES) - 28
+        # pkt_filter does not read the IP and UDP lengths
+        for name, offset in (("IP", 2), ("UDP", 24)):
+            changed = bytearray(good)
+            changed[ip_header + offset:ip_header + offset + 2] = bytes(2)
+            named_frames.append((f"{kind}, {name} length of 0", bytes(changed)))
+    tagged_good = good_frame(FEED_IP, FEED_PORT, True)
+    for tag_type in (0x88A8, 0x9100, 0x0081):
+        named_frames.append((f"Tag of type 0x{tag_type:04X}", tagged_good[:12]
+                             + tag_type.to_bytes(2, "big") + tagged_good[14:]))
+    untagged_good = good_frame(FEED_IP, FEED_PORT, False)
+    named_frames.append(("Length in place of the EtherType", untagged_good[:12]
+                         + (len(untagged_good) - 14).to_bytes(2, "big") + untagged_good[14:]))
+    named_frames.append(("Good after the other tag types", untagged_good))
+    return named_frames
+
+
+def extreme_feed_frames(feed_ip: str, feed_port: int) -> list[NamedFrame]:
+    """Return packets to a feed of all 0 or all 1 bits, cut off at every length"""
+    named_frames = []
+    for tagged in (False, True):
+        kind = "Tagged" if tagged else "Untagged"
+        frame = good_frame(feed_ip, feed_port, tagged)
+        named_frames.append((f"{kind}, wrong port",
+                             good_frame(feed_ip, feed_port ^ 0x0100, tagged)))
+        named_frames.append((f"{kind}, first feed", good_frame(FEED_IP, FEED_PORT, tagged)))
+        named_frames.extend((f"{kind}, cut off at {length} bytes", frame[:length])
+                            for length in range(1, len(frame) + 1))
+    return named_frames
+
+
+def tail_frames(tagged: bool) -> list[NamedFrame]:
+    """Return a feed packet, then what is left of it when its first words are missed"""
+    frame = good_frame(FEED_IP, FEED_PORT, tagged)
+    return [(f"Feed packet without its first {start} bytes", frame[start:])
+            for start in range(0, len(frame), WORD_BYTES)]
+
+
 def random_frame(rng: random.Random) -> bytes:
     """Return a feed packet with a random payload that is often damaged in one random way"""
     tagged = rng.random() < 0.5
@@ -148,6 +208,13 @@ def main() -> int:
                      FEED_IP, FEED_PORT)
     write_packet_set(OUTPUT_DIRECTORY / "vectors_random.txt", random_frames(),
                      FEED_IP, FEED_PORT)
+    write_packet_set(OUTPUT_DIRECTORY / "vectors_edge.txt", edge_frames(), FEED_IP, FEED_PORT)
+    for name, feed_ip, feed_port in EXTREME_FEEDS:
+        write_packet_set(OUTPUT_DIRECTORY / f"vectors_{name}_feed.txt",
+                         extreme_feed_frames(feed_ip, feed_port), feed_ip, feed_port)
+    for name, tagged in (("untagged", False), ("tagged", True)):
+        write_packet_set(OUTPUT_DIRECTORY / f"vectors_tails_{name}.txt", tail_frames(tagged),
+                         FEED_IP, FEED_PORT)
 
     capture_set_path = OUTPUT_DIRECTORY / CAPTURE_SET_NAME
     # Remove an old set first, so the testbench never replays a capture that is gone
