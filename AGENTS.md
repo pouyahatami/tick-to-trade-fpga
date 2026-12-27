@@ -40,7 +40,9 @@ Flag conflicts and update the lower-priority source.
 ## RTL style
 
 - Keep synthesizable design files under `rtl/`.
-- Use `default_nettype none` and restore `default_nettype wire` at the end of compilation units.
+- Use `default_nettype none` and restore `default_nettype wire` at the end of compilation units. Write
+  the ports of a design file as `input var logic` and `output var logic`, because Vivado and Questa
+  reject plain `logic` inputs under it.
 - Use explicit widths and avoid implicit nets.
 - Declare signals and ports as `logic`. Use `wire` only for a net with more than one driver.
 - Connect instance ports with `.*` when the connected signals have the same names as the ports.
@@ -106,4 +108,29 @@ on the rising edge. Do not use `#` delays to move stimulus away from a clock edg
 
 ## Current commands
 
-No build or test commands are checked in yet. Add them here only when the flow is checked into the repository and verified.
+Add commands here only when the flow is checked into the repository and verified. Run these from
+the repository root in PowerShell. Their output goes under `build/`.
+
+`pkt_filter`, Python model tests and test vectors:
+
+```powershell
+.venv\Scripts\python.exe -m pytest tb/pkt_filter
+.venv\Scripts\python.exe tb/pkt_filter/make_test_vectors.py
+```
+
+`pkt_filter`, lint. Verilator is installed in WSL only:
+
+```powershell
+wsl verilator --lint-only -Wall --top-module pkt_filter rtl/pkt_filter.sv
+```
+
+`pkt_filter`, simulation. Write the test vectors first, and read the last lines of the log:
+
+```powershell
+if (-not (Test-Path build/questa/pkt_filter)) { vlib build/questa/pkt_filter }
+vlog -sv -timescale 1ns/1ps -work build/questa/pkt_filter rtl/pkt_filter.sv tb/pkt_filter_tb.sv
+vsim -c -lib build/questa/pkt_filter pkt_filter_tb -l build/questa/pkt_filter.log -do "run -all; quit -f"
+```
+
+- Stop if `vlog` reports an error. `vsim` would then run the last build that worked.
+- The Questa Starter license runs one simulation at a time, so do not run simulations in parallel.

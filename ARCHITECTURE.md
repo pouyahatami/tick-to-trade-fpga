@@ -37,7 +37,7 @@ Both come from CPU design:
 | Block | What it does |
 | --- | --- |
 | PCS/MAC RX and TX | taxi's open-source 10G Ethernet core. RX turns the serial line into 8 bytes per clock and flags a bad frame checksum on the last word. TX does the reverse. |
-| `pkt_filter` | Drops frames that are not our feed (wrong destination IP or UDP port). |
+| `pkt_filter` | Marks frames that are not our feed (wrong destination IP or UDP port), so the next block ignores them. |
 | `mold_rx` | Checks the feed's sequence numbers and flags a gap, which means a packet was lost. |
 | `realign` | Shifts each ITCH message so it starts at byte 0. |
 | `itch_decode` | Extracts fields, sending each one on as soon as it arrives instead of waiting for the whole message. |
@@ -55,6 +55,7 @@ Both come from CPU design:
 **The checksum comes last.** A frame's FCS is its last 4 bytes, so the MAC reports a bad frame on `tuser` with the final word (`tlast`). By then every message in the frame has been parsed. Sections 4 and 6 deal with the consequences.
 
 **`pkt_filter`** keeps a frame only if it is IPv4 UDP sent to the feed's destination IP and port.
+Every frame still flows out, 1 cycle later, and a match signal tells `mold_rx` which ones to ignore.
 The hardware needs a word counter, some comparators, one bit that remembers whether a VLAN tag was
 seen, and one bit that remembers whether every check so far has passed. A frame that ends before
 its port arrives never matches.
