@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pkt_filter"))
 
 from book_model import Book, StaleReason
-from itch import decode_halted, decode_operation, has_wrong_length, split_messages, stock_number
+from itch import HaltState, decode_operation, has_wrong_length, split_messages, stock_number
 from mold_rx_model import MoldRx
 from pkt_filter_model import check_frame
 from trigger_model import OrderFrame, Trigger, TriggerSettings
@@ -40,6 +40,7 @@ class Pipeline:
         self.mold_rx = MoldRx()
         self.book = Book(settings.window_base)
         self.trigger = Trigger(settings.trigger)
+        self.halt_state = HaltState()
         self.counters: Counter[str] = Counter()
 
     def receive_frame(self, frame: bytes, is_good: bool = True,
@@ -93,9 +94,8 @@ class Pipeline:
         if has_wrong_length(message):
             self.book.mark_stale(StaleReason.WRONG_LENGTH)
             return None
-        halted = decode_halted(message)
-        if halted is not None:
-            self.trigger.halted = halted
+        self.halt_state.apply(message)
+        self.trigger.halted = self.halt_state.halted
         operation = decode_operation(message)
         if operation is None:
             return None

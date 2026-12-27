@@ -11,9 +11,11 @@ MESSAGE_LENGTH_BYTES = 2
 SHORTEST_MESSAGE_BYTES = 11
 
 # The message types the design uses, and the length each must have
-MESSAGE_BYTES = {b"A": 36, b"F": 40, b"E": 31, b"C": 36, b"X": 23, b"D": 19, b"U": 35, b"H": 25}
+MESSAGE_BYTES = {b"A": 36, b"F": 40, b"E": 31, b"C": 36, b"X": 23, b"D": 19, b"U": 35, b"H": 25,
+                 b"h": 21}
 
 TRADING_STATE = b"T"
+NASDAQ_MARKET = b"Q"
 
 
 class Kind(Enum):
@@ -90,8 +92,20 @@ def decode_operation(message: bytes) -> BookOperation | None:
     return None
 
 
-def decode_halted(message: bytes) -> bool | None:
-    """Return whether a trading action message halts the stock, or None for other messages"""
-    if message[:1] != b"H":
-        return None
-    return message[19:20] != TRADING_STATE
+class HaltState:
+    """The two independent halts of a stock: everywhere (H), or on the NASDAQ exchange only (h)"""
+
+    def __init__(self) -> None:
+        self.trading_halted = False
+        self.operational_halted = False
+
+    def apply(self, message: bytes) -> None:
+        """Update the state from a message. Types other than H and h change nothing"""
+        if message[:1] == b"H":
+            self.trading_halted = message[19:20] != TRADING_STATE
+        elif message[:1] == b"h" and message[19:20] == NASDAQ_MARKET:
+            self.operational_halted = message[20:21] != TRADING_STATE
+
+    @property
+    def halted(self) -> bool:
+        return self.trading_halted or self.operational_halted

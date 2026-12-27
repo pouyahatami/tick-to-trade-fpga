@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 from book_model import SET_BITS, Book, StaleReason, set_indexes
 from day_to_packets import FEED_IP, FEED_PORT, ethernet_frame, mold_packet
-from itch import BookOperation, Kind, decode_operation, split_messages
+from itch import BookOperation, HaltState, Kind, decode_operation, split_messages
 from mold_rx_model import MoldRx
 from pipeline_model import FeedSettings, Pipeline
 from trigger_model import (ORDER_FRAME_BYTES, OrderAddresses, OrderFrame, StartPoint,
@@ -53,6 +53,10 @@ def replace_message(reference, new_reference, shares, price):
 
 def halt_message(state):
     return itch_header(b"H") + b"SPY     " + state + bytes(5)
+
+
+def operational_halt_message(market, action):
+    return itch_header(b"h") + b"SPY     " + market + action
 
 
 def feed_frame(sequence, messages, tagged=True):
@@ -150,6 +154,19 @@ def test_decode_reads_every_field():
         BookOperation(Kind.REPLACE, reference, shares=shares, price=price,
                       new_reference=new_reference))
     assert decode_operation(halt_message(b"T")) is None
+
+
+def test_the_two_kinds_of_halt_are_independent():
+    halt_state = HaltState()
+    for message, halted in ((operational_halt_message(b"B", b"H"), False),
+                            (operational_halt_message(b"Q", b"H"), True),
+                            (halt_message(b"T"), True),
+                            (operational_halt_message(b"X", b"T"), True),
+                            (halt_message(b"H"), True),
+                            (operational_halt_message(b"Q", b"T"), True),
+                            (halt_message(b"T"), False)):
+        halt_state.apply(message)
+        assert halt_state.halted == halted
 
 
 def test_book_matches_a_simple_search_over_random_operations():
