@@ -1,42 +1,40 @@
 // SPDX-FileCopyrightText: 2026 Pouya Hatami
 // Sends the 60-byte order frame and picks its destination address at the last moment
 
-`default_nettype none
-
 module order_tx (
-    input  var logic        clk,
-    input  var logic        rst,
+    input  logic        clk,
+    input  logic        rst,
 
-    input  var logic [47:0] cfg_destination_mac,
-    input  var logic [47:0] cfg_source_mac,
-    input  var logic [31:0] cfg_source_ip,
-    input  var logic [31:0] cfg_exchange_ip,
-    input  var logic [31:0] cfg_discard_ip,
-    input  var logic [15:0] cfg_source_port,
-    input  var logic [15:0] cfg_destination_port,
-    input  var logic [31:0] cfg_order_shares,
+    input  logic [47:0] cfg_destination_mac,
+    input  logic [47:0] cfg_source_mac,
+    input  logic [31:0] cfg_source_ip,
+    input  logic [31:0] cfg_exchange_ip,
+    input  logic [31:0] cfg_discard_ip,
+    input  logic [15:0] cfg_source_port,
+    input  logic [15:0] cfg_destination_port,
+    input  logic [31:0] cfg_order_shares,
 
     // These come from the RX clock. The order fields hold still while a frame is sent
-    input  var logic        s_go_toggle,
-    input  var logic        s_commit,
-    input  var logic [31:0] s_order_price,
-    input  var logic [31:0] s_order_number,
-    input  var logic [31:0] s_order_sequence,
+    input  logic        s_go_toggle,
+    input  logic        s_commit,
+    input  logic [31:0] s_order_price,
+    input  logic [31:0] s_order_number,
+    input  logic [31:0] s_order_sequence,
 
-    output var logic [63:0] m_axis_tdata,
-    output var logic [7:0]  m_axis_tkeep,
-    output var logic        m_axis_tvalid,
-    input  var logic        m_axis_tready,
-    output var logic        m_axis_tlast,
-    output var logic        m_axis_tuser,
+    output logic [63:0] m_axis_tdata,
+    output logic [7:0]  m_axis_tkeep,
+    output logic        m_axis_tvalid,
+    input  logic        m_axis_tready,
+    output logic        m_axis_tlast,
+    output logic        m_axis_tuser,
 
     // This changes 1 cycle after an exchange address goes on the bus, to measure the latency
-    output var logic        m_exchange_toggle,
+    output logic        m_exchange_toggle,
 
-    output var logic [31:0] cnt_exchange,
-    output var logic [31:0] cnt_discard,
-    output var logic [31:0] cnt_late_commit,
-    output var logic [31:0] cnt_busy
+    output logic [31:0] cnt_exchange,
+    output logic [31:0] cnt_discard,
+    output logic [31:0] cnt_late_commit,
+    output logic [31:0] cnt_busy
 );
 
     localparam logic [2:0]  ADDRESS_WORD = 3'd3;
@@ -177,5 +175,3 @@ module order_tx (
     end
 
 endmodule
-
-`default_nettype wire
