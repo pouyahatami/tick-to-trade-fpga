@@ -49,13 +49,15 @@ module order_book
         logic [LEVEL_BITS-1:0] level;
     } order_t;
 
-    // XOR the reference with itself in steps of step_bits, down to a set number
-    function automatic logic [SET_BITS-1:0] fold(input logic [63:0] reference,
-                                                 input int step_bits);
+    // Pick the set that stores an order: cut its reference into pieces and XOR them together
+    function automatic logic [SET_BITS-1:0] hash_reference_to_set(
+        input logic [63:0] order_reference,
+        input int          bits_between_pieces
+    );
         logic [SET_BITS-1:0] set_number;
         set_number = '0;
-        for (int shift = 0; shift < 64; shift += step_bits) begin
-            set_number ^= SET_BITS'(reference >> shift);
+        for (int piece_start = 0; piece_start < 64; piece_start += bits_between_pieces) begin
+            set_number ^= SET_BITS'(order_reference >> piece_start);
         end
         return set_number;
     endfunction
@@ -198,8 +200,8 @@ module order_book
     assign s_operation_ready = start_change && ((s_operation.kind != REPLACE) || second_half);
     assign start_is_add = (s_operation.kind == ADD) || second_half;
     assign start_reference = second_half ? s_operation.new_reference : s_operation.reference;
-    assign start_sets[0] = fold(start_reference, SET_BITS);
-    assign start_sets[1] = fold(start_reference, SET_BITS + 2);
+    assign start_sets[0] = hash_reference_to_set(start_reference, SET_BITS);
+    assign start_sets[1] = hash_reference_to_set(start_reference, SET_BITS + 2);
     assign start_price_offset = s_operation.price - cfg_window_base;
     assign start_below_window = (s_operation.price < cfg_window_base);
     assign start_above_window = !start_below_window && (start_price_offset >= WINDOW_SIZE);

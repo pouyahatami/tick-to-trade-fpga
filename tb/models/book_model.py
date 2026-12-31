@@ -47,18 +47,19 @@ class Order:
     bank: int
 
 
-def fold(value: int, step: int) -> int:
-    """XOR a reference number down to a set index. A different step gives a different index"""
-    index = 0
-    while value:
-        index ^= value
-        value >>= step
-    return index & (SETS_PER_BANK - 1)
+def hash_reference_to_set(order_reference: int, bits_between_pieces: int) -> int:
+    """Pick the set that stores an order. A different distance between pieces gives another set"""
+    combined_pieces = 0
+    while order_reference:
+        combined_pieces ^= order_reference
+        order_reference >>= bits_between_pieces
+    return combined_pieces & (SETS_PER_BANK - 1)
 
 
 def set_indexes(reference: int) -> tuple[int, int]:
     """Return the set to try in each of the two banks"""
-    return fold(reference, SET_BITS), fold(reference, SET_BITS + 2)
+    return (hash_reference_to_set(reference, SET_BITS),
+            hash_reference_to_set(reference, SET_BITS + 2))
 
 
 class Book:
