@@ -1,38 +1,36 @@
 // SPDX-FileCopyrightText: 2026 Pouya Hatami
 // Splits each feed packet into its ITCH messages and places every message at byte 0
 
-`default_nettype none
-
 module realign (
-    input  var logic             clk,
-    input  var logic             rst,
+    input  logic             clk,
+    input  logic             rst,
 
-    input  var logic [63:0]      s_axis_tdata,
-    input  var logic [7:0]       s_axis_tkeep,
-    input  var logic             s_axis_tvalid,
-    input  var logic             s_axis_tlast,
-    input  var logic             s_axis_tuser,
+    input  logic [63:0]      s_axis_tdata,
+    input  logic [7:0]       s_axis_tkeep,
+    input  logic             s_axis_tvalid,
+    input  logic             s_axis_tlast,
+    input  logic             s_axis_tuser,
 
     // These belong to the word on the input now
-    input  var logic             s_has_vlan_tag,
-    input  var logic             s_count_arrives,
-    input  var logic [15:0]      s_message_count,
+    input  logic             s_has_vlan_tag,
+    input  logic             s_count_arrives,
+    input  logic [15:0]      s_message_count,
 
     // These come 1 cycle after their word, so they belong to the word on the output now
-    input  var logic             s_verdict_valid,
-    input  var logic             s_forward,
-    input  var logic [63:0]      s_sequence,
+    input  logic             s_verdict_valid,
+    input  logic             s_forward,
+    input  logic [63:0]      s_sequence,
 
-    output var logic [39:0][7:0] m_message,
-    output var logic             m_message_valid,
-    output var logic             m_message_done,
-    output var logic [5:0]       m_bytes_arrived,
-    output var logic [15:0]      m_message_length,
-    output var logic [63:0]      m_message_sequence,
+    output logic [39:0][7:0] m_message,
+    output logic             m_message_valid,
+    output logic             m_message_done,
+    output logic [5:0]       m_bytes_arrived,
+    output logic [15:0]      m_message_length,
+    output logic [63:0]      m_message_sequence,
 
-    output var logic             m_malformed,
-    output var logic             m_packet_end,
-    output var logic             m_packet_bad
+    output logic             m_malformed,
+    output logic             m_packet_end,
+    output logic             m_packet_bad
 );
 
     localparam logic [15:0] SHORTEST_MESSAGE = 16'd11;
@@ -224,5 +222,3 @@ module realign (
     end
 
 endmodule
-
-`default_nettype wire

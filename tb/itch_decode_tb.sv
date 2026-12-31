@@ -2,8 +2,6 @@
 // Testbench that checks every output of itch_decode, with realign in front of it
 
 `timescale 1ns / 1ps
-`default_nettype none
-
 module itch_decode_tb;
 
     import itch_pkg::*;
@@ -128,5 +126,3 @@ module itch_decode_tb;
     end
 
 endmodule
-
-`default_nettype wire

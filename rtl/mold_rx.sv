@@ -1,43 +1,41 @@
 // SPDX-FileCopyrightText: 2026 Pouya Hatami
 // Reads the MoldUDP64 header of each feed packet and flags lost, repeated or invalid messages
 
-`default_nettype none
-
 module mold_rx (
-    input  var logic        clk,
-    input  var logic        rst,
+    input  logic        clk,
+    input  logic        rst,
 
-    input  var logic [63:0] s_axis_tdata,
+    input  logic [63:0] s_axis_tdata,
     // Only the last byte of the count matters
     /* verilator lint_off UNUSEDSIGNAL */
-    input  var logic [7:0]  s_axis_tkeep,
+    input  logic [7:0]  s_axis_tkeep,
     /* verilator lint_on UNUSEDSIGNAL */
-    input  var logic        s_axis_tvalid,
-    input  var logic        s_axis_tlast,
-    input  var logic        s_axis_tuser,
+    input  logic        s_axis_tvalid,
+    input  logic        s_axis_tlast,
+    input  logic        s_axis_tuser,
 
-    input  var logic        s_match_valid,
-    input  var logic        s_match,
-    input  var logic        s_has_vlan_tag,
+    input  logic        s_match_valid,
+    input  logic        s_match,
+    input  logic        s_has_vlan_tag,
 
     // These belong to the word on the input now
-    output var logic        m_count_arrives,
-    output var logic [15:0] m_message_count,
+    output logic        m_count_arrives,
+    output logic [15:0] m_message_count,
 
     // These come 1 cycle after the word they belong to
-    output var logic        m_verdict_valid,
-    output var logic        m_forward,
-    output var logic [63:0] m_sequence,
-    output var logic        m_gap,
-    output var logic        m_repeat,
-    output var logic        m_seq_error,
-    output var logic        m_end_of_session,
+    output logic        m_verdict_valid,
+    output logic        m_forward,
+    output logic [63:0] m_sequence,
+    output logic        m_gap,
+    output logic        m_repeat,
+    output logic        m_seq_error,
+    output logic        m_end_of_session,
 
-    output var logic [31:0] cnt_gap,
-    output var logic [31:0] cnt_lost_messages,
-    output var logic [31:0] cnt_repeat,
-    output var logic [31:0] cnt_seq_error,
-    output var logic [31:0] cnt_corrupted
+    output logic [31:0] cnt_gap,
+    output logic [31:0] cnt_lost_messages,
+    output logic [31:0] cnt_repeat,
+    output logic [31:0] cnt_seq_error,
+    output logic [31:0] cnt_corrupted
 );
 
     localparam logic [15:0] END_OF_SESSION_COUNT = 16'hFFFF;
@@ -230,5 +228,3 @@ module mold_rx (
     end
 
 endmodule
-
-`default_nettype wire

@@ -2,8 +2,6 @@
 // Testbench that checks op_fifo against a SystemVerilog queue
 
 `timescale 1ns / 1ps
-`default_nettype none
-
 module op_fifo_tb;
 
     import itch_pkg::*;
@@ -186,5 +184,3 @@ module op_fifo_tb;
     end
 
 endmodule
-
-`default_nettype wire

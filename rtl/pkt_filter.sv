@@ -1,30 +1,28 @@
 // SPDX-FileCopyrightText: 2026 Pouya Hatami
 // Marks each packet as market data or not by checking its Ethernet, IPv4 and UDP headers
 
-`default_nettype none
-
 module pkt_filter (
-    input  var logic        clk,
-    input  var logic        rst,
+    input  logic        clk,
+    input  logic        rst,
 
-    input  var logic [63:0] s_axis_tdata,
+    input  logic [63:0] s_axis_tdata,
     // Only the bytes that end a checked field matter
     /* verilator lint_off UNUSEDSIGNAL */
-    input  var logic [7:0]  s_axis_tkeep,
+    input  logic [7:0]  s_axis_tkeep,
     /* verilator lint_on UNUSEDSIGNAL */
-    input  var logic        s_axis_tvalid,
-    input  var logic        s_axis_tlast,
+    input  logic        s_axis_tvalid,
+    input  logic        s_axis_tlast,
 
-    input  var logic [31:0] cfg_dst_ip,
-    input  var logic [15:0] cfg_dst_port,
+    input  logic [31:0] cfg_dst_ip,
+    input  logic [15:0] cfg_dst_port,
 
     // The match belongs to the word on the input now. The VLAN tag is known from word 2 on
-    output var logic        m_match_valid,
-    output var logic        m_match,
-    output var logic        m_has_vlan_tag,
+    output logic        m_match_valid,
+    output logic        m_match,
+    output logic        m_has_vlan_tag,
 
-    output var logic [31:0] cnt_match,
-    output var logic [31:0] cnt_drop
+    output logic [31:0] cnt_match,
+    output logic [31:0] cnt_drop
 );
 
     // The first byte to arrive is in the low bits, so 0x0800 on the network reads as 16'h0008
@@ -142,5 +140,3 @@ module pkt_filter (
     end
 
 endmodule
-
-`default_nettype wire

@@ -2,8 +2,6 @@
 // Testbench that checks every output word of realign against the parser packet sets
 
 `timescale 1ns / 1ps
-`default_nettype none
-
 module realign_tb;
 
     `include "parser_driver.svh"
@@ -93,5 +91,3 @@ module realign_tb;
     end
 
 endmodule
-
-`default_nettype wire
