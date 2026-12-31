@@ -2,8 +2,6 @@
 // Testbench that checks order_tx frames against the ones built by make_test_vectors.py
 
 `timescale 1ns / 1ps
-`default_nettype none
-
 module order_tx_tb;
 
     // Both clocks are nominally 161.13 MHz, but they drift past each other
@@ -390,5 +388,3 @@ module order_tx_tb;
     end
 
 endmodule
-
-`default_nettype wire
