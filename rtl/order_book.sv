@@ -49,7 +49,7 @@ module order_book
         logic [LEVEL_BITS-1:0] level;
     } order_t;
 
-    // Pick the set that stores an order: cut its reference into pieces and XOR them together
+    // Hash an order reference to the set of the order table that holds it, so no search is needed
     function automatic logic [SET_BITS-1:0] hash_reference_to_set(
         input logic [63:0] order_reference,
         input int          bits_between_pieces
