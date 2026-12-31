@@ -2,8 +2,6 @@
 // Testbench that checks simple_dual_port_ram against an array
 
 `timescale 1ns / 1ps
-`default_nettype none
-
 module simple_dual_port_ram_tb;
 
     localparam realtime CLOCK_PERIOD = 6.206ns;
@@ -130,5 +128,3 @@ module simple_dual_port_ram_tb;
     end
 
 endmodule
-
-`default_nettype wire

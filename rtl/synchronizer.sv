@@ -1,15 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Pouya Hatami
 // Brings one signal into another clock domain through two registers
 
-`default_nettype none
-
 module synchronizer (
-    input  var logic clk,
-    input  var logic rst,
+    input  logic clk,
+    input  logic rst,
 
     // This comes from a register in another clock domain
-    input  var logic async_in,
-    output var logic sync_out
+    input  logic async_in,
+    output logic sync_out
 );
 
     (* ASYNC_REG = "TRUE" *) logic first_stage;
@@ -28,5 +26,3 @@ module synchronizer (
     assign sync_out = second_stage;
 
 endmodule
-
-`default_nettype wire

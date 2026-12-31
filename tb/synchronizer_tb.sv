@@ -2,8 +2,6 @@
 // Testbench that checks the delay and reset of synchronizer, and that no change is lost
 
 `timescale 1ns / 1ps
-`default_nettype none
-
 module synchronizer_tb;
 
     // The two 10 Gb/s clocks drift past each other
@@ -141,5 +139,3 @@ module synchronizer_tb;
     end
 
 endmodule
-
-`default_nettype wire

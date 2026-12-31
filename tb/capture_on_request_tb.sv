@@ -2,8 +2,6 @@
 // Testbench that checks when capture_on_request copies its data and that the copy holds still
 
 `timescale 1ns / 1ps
-`default_nettype none
-
 module capture_on_request_tb;
 
     localparam realtime CLOCK_PERIOD = 6.206ns;
@@ -165,5 +163,3 @@ module capture_on_request_tb;
     end
 
 endmodule
-
-`default_nettype wire

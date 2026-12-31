@@ -2,8 +2,6 @@
 // Testbench that checks that bus_synchronizer passes whole values and only when told to
 
 `timescale 1ns / 1ps
-`default_nettype none
-
 module bus_synchronizer_tb;
 
     localparam realtime CLOCK_PERIOD = 6.206ns;
@@ -169,5 +167,3 @@ module bus_synchronizer_tb;
     end
 
 endmodule
-
-`default_nettype wire

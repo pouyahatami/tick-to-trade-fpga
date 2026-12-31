@@ -1,12 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Pouya Hatami
 // Starts a reset at once and ends it in step with the clock
 
-`default_nettype none
-
 module reset_synchronizer (
-    input  var logic clk,
-    input  var logic async_rst,
-    output var logic sync_rst
+    input  logic clk,
+    input  logic async_rst,
+    output logic sync_rst
 );
 
     (* ASYNC_REG = "TRUE" *) logic first_stage;
@@ -25,5 +23,3 @@ module reset_synchronizer (
     assign sync_rst = second_stage;
 
 endmodule
-
-`default_nettype wire

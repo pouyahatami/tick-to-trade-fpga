@@ -1,20 +1,18 @@
 // SPDX-FileCopyrightText: 2026 Pouya Hatami
 // Copies many bits at once when another clock domain asks, and holds them still while it reads
 
-`default_nettype none
-
 module capture_on_request #(
     parameter int DATA_BITS = 32
 ) (
-    input  var logic                 clk,
-    input  var logic                 rst,
+    input  logic                 clk,
+    input  logic                 rst,
 
     // A request is a change of this signal. The answer is done when done_toggle equals it
-    input  var logic                 request_toggle,
-    output var logic                 done_toggle,
+    input  logic                 request_toggle,
+    output logic                 done_toggle,
 
-    input  var logic [DATA_BITS-1:0] data,
-    output var logic [DATA_BITS-1:0] held_data
+    input  logic [DATA_BITS-1:0] data,
+    output logic [DATA_BITS-1:0] held_data
 );
 
     // This gives the histogram time to read the bin that was asked for
@@ -45,5 +43,3 @@ module capture_on_request #(
     end
 
 endmodule
-
-`default_nettype wire
