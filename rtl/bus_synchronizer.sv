@@ -1,18 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Pouya Hatami
 // Brings a bus into another clock domain after a toggle says that it changed
 
-`default_nettype none
-
 module bus_synchronizer #(
     parameter int DATA_BITS = 32
 ) (
-    input  var logic                 clk,
-    input  var logic                 rst,
+    input  logic                 clk,
+    input  logic                 rst,
 
     // The sender changes both in the same cycle, then holds the bus still for at least 4 cycles
-    input  var logic                 change_toggle,
-    input  var logic [DATA_BITS-1:0] async_data,
-    output var logic [DATA_BITS-1:0] sync_data
+    input  logic                 change_toggle,
+    input  logic [DATA_BITS-1:0] async_data,
+    output logic [DATA_BITS-1:0] sync_data
 );
 
     logic toggle;
@@ -34,5 +32,3 @@ module bus_synchronizer #(
     end
 
 endmodule
-
-`default_nettype wire

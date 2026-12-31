@@ -2,8 +2,6 @@
 // Testbench that checks the counts, bins and limits of latency_histogram
 
 `timescale 1ns / 1ps
-`default_nettype none
-
 module latency_histogram_tb;
 
     import settings_pkg::*;
@@ -221,5 +219,3 @@ module latency_histogram_tb;
     end
 
 endmodule
-
-`default_nettype wire
