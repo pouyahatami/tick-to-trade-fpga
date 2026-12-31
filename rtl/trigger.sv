@@ -1,71 +1,69 @@
 // SPDX-FileCopyrightText: 2026 Pouya Hatami
 // Starts an order frame early and commits it once the price and every safety check allow the trade
 
-`default_nettype none
-
 module trigger
     import itch_pkg::*;
 #(
     parameter int CYCLES_PER_SECOND = 161_132_813
 ) (
-    input  var logic        clk,
-    input  var logic        rst,
+    input  logic        clk,
+    input  logic        rst,
 
-    input  var logic        cfg_armed,
-    input  var logic        cfg_kill,
-    input  var logic [1:0]  cfg_start_point,
-    input  var logic [1:0]  cfg_start_delay,
-    input  var logic [31:0] cfg_minimum_shares,
-    input  var logic [31:0] cfg_order_shares,
-    input  var logic [31:0] cfg_maximum_order_shares,
-    input  var logic [31:0] cfg_maximum_price_step,
-    input  var logic [31:0] cfg_maximum_frames,
-    input  var logic [31:0] cfg_maximum_total_shares,
+    input  logic        cfg_armed,
+    input  logic        cfg_kill,
+    input  logic [1:0]  cfg_start_point,
+    input  logic [1:0]  cfg_start_delay,
+    input  logic [31:0] cfg_minimum_shares,
+    input  logic [31:0] cfg_order_shares,
+    input  logic [31:0] cfg_maximum_order_shares,
+    input  logic [31:0] cfg_maximum_price_step,
+    input  logic [31:0] cfg_maximum_frames,
+    input  logic [31:0] cfg_maximum_total_shares,
 
-    input  var logic        s_add_known,
-    input  var logic        s_shares_known,
-    input  var logic        s_operation_valid,
-    input  var operation_kind_t s_kind,
-    input  var logic        s_is_buy,
-    input  var logic [31:0] s_shares,
-    input  var logic [31:0] s_price,
-    input  var logic [31:0] s_message_sequence,
-    input  var logic        s_halted,
-    input  var logic        s_wrong_length,
-    input  var logic        s_malformed,
-    input  var logic        s_packet_end,
-    input  var logic        s_packet_bad,
-    input  var logic        s_gap,
-    input  var logic        s_seq_error,
+    input  logic        s_add_known,
+    input  logic        s_shares_known,
+    input  logic        s_operation_valid,
+    input  operation_kind_t s_kind,
+    input  logic        s_is_buy,
+    input  logic [31:0] s_shares,
+    input  logic [31:0] s_price,
+    input  logic [31:0] s_message_sequence,
+    input  logic        s_halted,
+    input  logic        s_wrong_length,
+    input  logic        s_malformed,
+    input  logic        s_packet_end,
+    input  logic        s_packet_bad,
+    input  logic        s_gap,
+    input  logic        s_seq_error,
 
-    input  var logic        s_fifo_overflow,
-    input  var logic        s_bid_valid,
-    input  var logic [31:0] s_bid_price,
-    input  var logic        s_ask_valid,
-    input  var logic [31:0] s_ask_price,
-    input  var logic        s_book_ready,
-    input  var logic        s_settled,
-    input  var book_stale_t s_book_stale,
+    input  logic        s_fifo_overflow,
+    input  logic        s_bid_valid,
+    input  logic [31:0] s_bid_price,
+    input  logic        s_ask_valid,
+    input  logic [31:0] s_ask_price,
+    input  logic        s_book_ready,
+    input  logic        s_settled,
+    input  book_stale_t s_book_stale,
 
     // The order fields hold still from one go to the next, so the TX clock can read them
-    output var logic        m_go_toggle,
-    output var logic        m_commit,
-    output var logic [31:0] m_order_price,
-    output var logic [31:0] m_order_number,
-    output var logic [31:0] m_order_sequence,
+    output logic        m_go_toggle,
+    output logic        m_commit,
+    output logic [31:0] m_order_price,
+    output logic [31:0] m_order_number,
+    output logic [31:0] m_order_sequence,
 
-    output var logic        m_stale,
-    output var feed_stale_t m_feed_stale,
+    output logic        m_stale,
+    output feed_stale_t m_feed_stale,
 
-    output var logic [31:0] cnt_go,
-    output var logic [31:0] cnt_commit,
-    output var logic [31:0] cnt_skipped,
-    output var logic [31:0] cnt_rate_blocked,
-    output var logic [31:0] cnt_unsettled,
-    output var logic [31:0] cnt_price_blocked,
-    output var logic [31:0] cnt_escaped,
-    output var logic [31:0] cnt_total_blocked,
-    output var logic [31:0] committed_shares
+    output logic [31:0] cnt_go,
+    output logic [31:0] cnt_commit,
+    output logic [31:0] cnt_skipped,
+    output logic [31:0] cnt_rate_blocked,
+    output logic [31:0] cnt_unsettled,
+    output logic [31:0] cnt_price_blocked,
+    output logic [31:0] cnt_escaped,
+    output logic [31:0] cnt_total_blocked,
+    output logic [31:0] committed_shares
 );
 
     localparam logic [1:0] START_ON_STOCK = 2'd0;
@@ -278,5 +276,3 @@ module trigger
     end
 
 endmodule
-
-`default_nettype wire
