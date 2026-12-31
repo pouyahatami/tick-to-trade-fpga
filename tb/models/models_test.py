@@ -11,7 +11,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
-from book_model import SET_BITS, Book, StaleReason, set_indexes
+from book_model import ROW_BITS, Book, StaleReason, possible_rows
 from day_to_packets import FEED_IP, FEED_PORT, ethernet_frame, mold_packet
 from itch import BookOperation, HaltState, Kind, decode_operation, split_messages
 from mold_rx_model import MoldRx
@@ -203,7 +203,7 @@ def test_book_matches_a_simple_search_over_random_operations():
         assert book.best_ask == min((price for is_buy, price, _ in live.values() if not is_buy),
                                     default=None)
     assert not book.is_stale
-    assert sum(sum(fills) for fills in book.set_fill) + book.overflow_fill == len(live)
+    assert sum(sum(fills) for fills in book.row_fill) + book.overflow_fill == len(live)
 
 
 @pytest.mark.parametrize("operation, reason", [
@@ -222,11 +222,11 @@ def test_book_becomes_stale(operation, reason):
     assert book.stale_reasons == {reason}
 
 
-def test_the_two_sets_of_an_order_are_independent():
+def test_the_two_rows_of_an_order_are_independent():
     """If they were related, orders that collide in one bank would also collide in the other"""
     # Orders in the 2019-12-30 file use 29 bits. Each bit of a reference flips fixed index bits
-    flipped_bits = [first_set | second_set << SET_BITS
-                    for first_set, second_set in (set_indexes(1 << bit) for bit in range(29))]
+    flipped_bits = [first_row | second_row << ROW_BITS
+                    for first_row, second_row in (possible_rows(1 << bit) for bit in range(29))]
     independent_count = 0
     while flipped_bits:
         pattern = flipped_bits.pop()
@@ -235,7 +235,7 @@ def test_the_two_sets_of_an_order_are_independent():
             lowest_bit = pattern & -pattern
             flipped_bits = [other ^ pattern if other & lowest_bit else other
                             for other in flipped_bits]
-    assert independent_count == 2 * SET_BITS
+    assert independent_count == 2 * ROW_BITS
 
 
 def test_book_remembers_far_orders_without_a_level():

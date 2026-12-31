@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Pouya Hatami
 
-"""Reference model of book_core: every live order of one stock and its best bid and ask"""
+"""Reference model of order_book: every live order of one stock and its best bid and ask"""
 
 from dataclasses import dataclass
 from enum import Enum
@@ -12,9 +12,9 @@ PRICE_UNITS_PER_LEVEL = 100
 LEVEL_COUNT = 4096
 EDGE_LEVELS = 64
 
-SET_BITS = 11
-SETS_PER_BANK = 1 << SET_BITS
-WAYS_PER_SET = 2
+ROW_BITS = 11
+ROWS_PER_BANK = 1 << ROW_BITS
+ORDERS_PER_ROW = 2
 OVERFLOW_ENTRIES = 16
 OVERFLOW_BANK = 2
 
@@ -47,18 +47,19 @@ class Order:
     bank: int
 
 
-def fold(value: int, step: int) -> int:
-    """XOR a reference number down to a set index. A different step gives a different index"""
-    index = 0
-    while value:
-        index ^= value
-        value >>= step
-    return index & (SETS_PER_BANK - 1)
+def reference_to_row(order_reference: int, shift_amount: int) -> int:
+    """Pick the row that stores an order. A different spacing between pieces gives another row"""
+    combined_pieces = 0
+    while order_reference:
+        combined_pieces ^= order_reference
+        order_reference >>= shift_amount
+    return combined_pieces & (ROWS_PER_BANK - 1)
 
 
-def set_indexes(reference: int) -> tuple[int, int]:
-    """Return the set to try in each of the two banks"""
-    return fold(reference, SET_BITS), fold(reference, SET_BITS + 2)
+def possible_rows(reference: int) -> tuple[int, int]:
+    """Return the row to try in each of the two banks"""
+    return (reference_to_row(reference, ROW_BITS),
+            reference_to_row(reference, ROW_BITS + 2))
 
 
 class Book:
@@ -71,7 +72,7 @@ class Book:
         self.orders: dict[int, Order] = {}
         self.level_shares = {True: [0] * LEVEL_COUNT, False: [0] * LEVEL_COUNT}
         self.best_level: dict[bool, int | None] = {True: None, False: None}
-        self.set_fill = ([0] * SETS_PER_BANK, [0] * SETS_PER_BANK)
+        self.row_fill = ([0] * ROWS_PER_BANK, [0] * ROWS_PER_BANK)
         self.overflow_fill = 0
         self.peak_overflow_fill = 0
         self.peak_orders = 0
@@ -163,12 +164,12 @@ class Book:
             self.mark_stale(StaleReason.NEAR_WINDOW_EDGE)
 
     def place(self, reference: int) -> int:
-        """Pick the bank whose set is emptier, or the overflow, and return which one it was"""
-        first_set, second_set = set_indexes(reference)
-        fills = (self.set_fill[0][first_set], self.set_fill[1][second_set])
+        """Pick the bank whose row is emptier, or the overflow, and return which one it was"""
+        first_row, second_row = possible_rows(reference)
+        fills = (self.row_fill[0][first_row], self.row_fill[1][second_row])
         bank = 0 if fills[0] <= fills[1] else 1
-        if fills[bank] < WAYS_PER_SET:
-            self.set_fill[bank][(first_set, second_set)[bank]] += 1
+        if fills[bank] < ORDERS_PER_ROW:
+            self.row_fill[bank][(first_row, second_row)[bank]] += 1
             return bank
         self.overflow_fill += 1
         self.peak_overflow_fill = max(self.peak_overflow_fill, self.overflow_fill)
@@ -181,4 +182,4 @@ class Book:
         if bank == OVERFLOW_BANK:
             self.overflow_fill -= 1
         else:
-            self.set_fill[bank][set_indexes(reference)[bank]] -= 1
+            self.row_fill[bank][possible_rows(reference)[bank]] -= 1
