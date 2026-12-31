@@ -1,21 +1,19 @@
 // SPDX-FileCopyrightText: 2026 Pouya Hatami
 // Counts how many cycles each order took from its last price byte to its exchange address
 
-`default_nettype none
-
 module latency_histogram
     import settings_pkg::*;
 (
-    input  var logic       clk,
-    input  var logic       rst,
+    input  logic       clk,
+    input  logic       rst,
 
-    input  var logic       commit,
+    input  logic       commit,
     // This comes from the TX clock, which adds 2 to 3 cycles to every sample
-    input  var logic       exchange_toggle,
+    input  logic       exchange_toggle,
 
     // This must come from a register in this clock domain, because it addresses a block RAM
-    input  var logic [8:0] read_bin,
-    output var histogram_t histogram
+    input  logic [8:0] read_bin,
+    output histogram_t histogram
 );
 
     // The commit is stored 2 cycles after the last price byte enters the design
@@ -119,5 +117,3 @@ module latency_histogram
     end
 
 endmodule
-
-`default_nettype wire

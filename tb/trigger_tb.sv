@@ -2,8 +2,6 @@
 // Testbench that checks each rule that starts, commits or blocks an order in trigger
 
 `timescale 1ns / 1ps
-`default_nettype none
-
 module trigger_tb;
 
     import itch_pkg::*;
@@ -856,5 +854,3 @@ module trigger_tb;
     end
 
 endmodule
-
-`default_nettype wire

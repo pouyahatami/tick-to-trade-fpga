@@ -2,8 +2,6 @@
 // Testbench that checks how reset_synchronizer starts and ends a reset
 
 `timescale 1ns / 1ps
-`default_nettype none
-
 module reset_synchronizer_tb;
 
     localparam realtime CLOCK_PERIOD = 6.206ns;
@@ -112,5 +110,3 @@ module reset_synchronizer_tb;
     end
 
 endmodule
-
-`default_nettype wire

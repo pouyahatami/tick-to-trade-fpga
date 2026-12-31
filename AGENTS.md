@@ -40,9 +40,7 @@ Flag conflicts and update the lower-priority source.
 ## RTL style
 
 - Keep synthesizable design files under `rtl/`.
-- Use `default_nettype none` and restore `default_nettype wire` at the end of compilation units. Write
-  the ports of a design file as `input var logic` and `output var logic`, because Vivado and Questa
-  reject plain `logic` inputs under it.
+- Write ports as `input logic` and `output logic`, without `var`. Do not use `default_nettype`.
 - Use explicit widths and avoid implicit nets.
 - Declare signals and ports as `logic`. Use `wire` only for a net with more than one driver.
 - Connect instance ports with `.*` when the connected signals have the same names as the ports.

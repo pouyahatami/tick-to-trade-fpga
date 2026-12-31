@@ -1,29 +1,28 @@
 // SPDX-FileCopyrightText: 2026 Pouya Hatami
 // Keeps every live order of one stock and the total shares at each price, and finds the best prices
 
-`default_nettype none
-
-module book_core
+module order_book
     import itch_pkg::*;
 (
-    input  var logic        clk,
-    input  var logic        rst,
+    input  logic        clk,
+    input  logic        rst,
 
-    // The lowest price that has a level. It must be a whole cent
-    input  var logic [31:0] cfg_window_base,
+    // Price of the lowest slot in the book, in units of $0.0001. It must be a whole cent
+    input  logic [31:0] cfg_window_base,
 
-    input  var logic        s_operation_valid,
-    output var logic        s_operation_ready,
-    input  var operation_t  s_operation,
+    input  logic        s_operation_valid,
+    output logic        s_operation_ready,
+    input  operation_t  s_operation,
 
-    output var logic        m_bid_valid,
-    output var logic [31:0] m_bid_price,
-    output var logic        m_ask_valid,
-    output var logic [31:0] m_ask_price,
+    // Best buy price (highest) and best sell price (lowest). Valid is 0 when that side is empty
+    output logic        m_bid_valid,
+    output logic [31:0] m_bid_price,
+    output logic        m_ask_valid,
+    output logic [31:0] m_ask_price,
 
-    output var logic        m_book_ready,
-    output var logic        m_settled,
-    output var book_stale_t m_stale_reasons
+    output logic        m_book_ready,
+    output logic        m_settled,
+    output book_stale_t m_stale_reasons
 );
 
     localparam int SET_BITS = 11;
@@ -37,7 +36,7 @@ module book_core
     localparam logic [31:0] WINDOW_SIZE = 32'd409600;
     localparam logic [11:0] EDGE_LEVELS = 12'd64;
 
-    // Dividing by 25 is multiplying by 167773 / 2^22, exact for every offset in the window
+    // A divider is slow, so divide by 25 with a multiply and a shift. Exact for every slot
     localparam logic [17:0] DIVIDE_BY_25_FACTOR = 18'd167773;
     localparam int          DIVIDE_BY_25_SHIFT = 22;
 
@@ -538,5 +537,3 @@ module book_core
     end
 
 endmodule
-
-`default_nettype wire
