@@ -52,11 +52,11 @@ module order_book
     // Hash an order reference to the row of the order table that holds it, so no search is needed
     function automatic logic [ROW_BITS-1:0] reference_to_row(
         input logic [63:0] order_reference,
-        input int          piece_spacing
+        input int          shuffle_rows
     );
         logic [ROW_BITS-1:0] row_number;
         row_number = '0;
-        for (int piece_start = 0; piece_start < 64; piece_start += piece_spacing) begin
+        for (int piece_start = 0; piece_start < 64; piece_start += shuffle_rows) begin
             row_number ^= ROW_BITS'(order_reference >> piece_start);
         end
         return row_number;

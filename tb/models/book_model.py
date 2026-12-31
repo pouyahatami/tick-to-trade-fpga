@@ -47,12 +47,12 @@ class Order:
     bank: int
 
 
-def reference_to_row(order_reference: int, piece_spacing: int) -> int:
+def reference_to_row(order_reference: int, shuffle_rows: int) -> int:
     """Pick the row that stores an order. A different spacing between pieces gives another row"""
     combined_pieces = 0
     while order_reference:
         combined_pieces ^= order_reference
-        order_reference >>= piece_spacing
+        order_reference >>= shuffle_rows
     return combined_pieces & (ROWS_PER_BANK - 1)
 
 
