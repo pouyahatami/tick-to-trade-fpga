@@ -164,7 +164,7 @@ Execute, Cancel and Delete messages carry only the order reference, so the book 
 
 - 8K entries: two banks, each with 2,048 rows of 2 orders. A new order goes into the emptier of its two possible rows.
 - Index with an XOR hash of the reference, not its low bits: about 76% of reference numbers are odd.
-- A 16-entry overflow CAM catches the rest. SPY's worst case needed 1 entry.
+- A 16-entry overflow CAM catches the rest. In a replay of SPY's full day on 2019-12-30 through the Python model, at most 2 entries were in use at once.
 
 ### Level table: total shares at each price
 

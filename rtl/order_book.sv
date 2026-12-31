@@ -200,6 +200,7 @@ module order_book
     assign s_operation_ready = start_change && ((s_operation.kind != REPLACE) || second_half);
     assign start_is_add = (s_operation.kind == ADD) || second_half;
     assign start_reference = second_half ? s_operation.new_reference : s_operation.reference;
+    // Two spacings give two different rows, so orders that share one row rarely share the other
     assign start_rows[0] = reference_to_row(start_reference, ROW_BITS);
     assign start_rows[1] = reference_to_row(start_reference, ROW_BITS + 2);
     assign start_price_offset = s_operation.price - cfg_window_base;
