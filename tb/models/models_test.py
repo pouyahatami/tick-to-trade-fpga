@@ -310,6 +310,32 @@ def test_rate_limit_counts_discarded_frames_and_restarts_each_second():
     assert len(pipeline.receive_frame(better_bid, second=1)) == 1
 
 
+def test_total_shares_count_only_committed_orders_and_stop_every_frame():
+    pipeline = armed_pipeline(maximum_total_shares=299)
+    messages = [add_message(3, BID_PRICE), add_message(4, BID_PRICE + CENT),
+                add_message(5, BID_PRICE + CENT + 1), add_message(6, BID_PRICE + CENT + 2)]
+    assert [order.committed for order in pipeline.receive_frame(feed_frame(3, messages))
+            ] == [False, True, True]
+    assert (pipeline.trigger.committed_shares, pipeline.trigger.total_blocked) == (200, 1)
+
+
+@pytest.mark.parametrize("price_step, reasons", [
+    (CENT, set()), (2 * CENT, {StaleReason.CROSSED_BOOK}), (3 * CENT, {StaleReason.CROSSED_BOOK})])
+def test_a_crossed_book_is_stale(price_step, reasons):
+    pipeline = armed_pipeline()
+    pipeline.receive_frame(feed_frame(3, [add_message(3, BID_PRICE + price_step)]))
+    assert pipeline.book.stale_reasons == reasons
+
+
+def test_prices_may_cross_during_a_halt_but_not_after_it():
+    pipeline = armed_pipeline()
+    pipeline.receive_frame(feed_frame(3, [halt_message(b"H"),
+                                          add_message(3, BID_PRICE + 5 * CENT)]))
+    assert not pipeline.book.is_stale
+    pipeline.receive_frame(feed_frame(5, [halt_message(b"T")]))
+    assert pipeline.book.stale_reasons == {StaleReason.CROSSED_BOOK}
+
+
 def test_no_orders_from_a_gap_or_after_it():
     pipeline = armed_pipeline()
     assert pipeline.receive_frame(feed_frame(4, [add_message(3, BID_PRICE + CENT)])) == []

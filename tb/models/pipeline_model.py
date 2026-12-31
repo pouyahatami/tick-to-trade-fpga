@@ -96,10 +96,17 @@ class Pipeline:
             return None
         self.halt_state.apply(message)
         self.trigger.halted = self.halt_state.halted
+        self.check_for_crossed_book()
         operation = decode_operation(message)
         if operation is None:
             return None
         order = self.trigger.evaluate(operation, self.book, sequence, second, packet_has_flag,
                                       bad_packet_is_known)
         self.book.apply(operation)
+        self.check_for_crossed_book()
         return order
+
+    def check_for_crossed_book(self) -> None:
+        """Orders can wait at crossing prices during a halt, so only a trading stock is checked"""
+        if self.book.is_crossed and not self.halt_state.halted:
+            self.book.mark_stale(StaleReason.CROSSED_BOOK)

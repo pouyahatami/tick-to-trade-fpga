@@ -33,6 +33,7 @@ class StaleReason(Enum):
     ORDER_TABLE_FULL = "the overflow of the order table filled"
     NEAR_WINDOW_EDGE = "the best price came close to the edge of the price window"
     OUTSIDE_WINDOW = "a buy came in above the price window, or a sell below it"
+    CROSSED_BOOK = "the best bid was not below the best ask while the stock was trading"
 
 
 @dataclass
@@ -88,6 +89,11 @@ class Book:
     @property
     def best_ask(self) -> int | None:
         return self.level_price(self.best_level[False])
+
+    @property
+    def is_crossed(self) -> bool:
+        return (self.best_bid is not None and self.best_ask is not None
+                and self.best_bid >= self.best_ask)
 
     def mark_stale(self, reason: StaleReason) -> None:
         """Record a problem. It lasts until the book is replaced, which models a reset"""

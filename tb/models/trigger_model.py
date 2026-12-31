@@ -34,6 +34,7 @@ class TriggerSettings:
     # 50 cents, in units of $0.0001
     maximum_price_step: int = 5000
     maximum_frames_per_second: int = 1000
+    maximum_total_shares: int = 10_000
 
 
 @dataclass(frozen=True)
@@ -59,6 +60,8 @@ class Trigger:
         self.rate_window = -1
         self.frames_in_window = 0
         self.rate_blocked = 0
+        self.total_blocked = 0
+        self.committed_shares = 0
 
     def evaluate(self, operation: BookOperation, book: Book, sequence: int, second: int,
                  packet_has_flag: bool, bad_packet_is_known: bool) -> OrderFrame | None:
@@ -88,6 +91,11 @@ class Trigger:
         if self.frames_in_window >= settings.maximum_frames_per_second:
             self.rate_blocked += 1
             return None
+        if self.committed_shares + settings.order_shares > settings.maximum_total_shares:
+            self.total_blocked += 1
+            return None
+        if committed:
+            self.committed_shares += settings.order_shares
         self.frames_in_window += 1
         self.frames_started += 1
         return OrderFrame(committed, operation.price, settings.order_shares,
