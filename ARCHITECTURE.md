@@ -32,7 +32,7 @@ Both come from CPU design:
 
 ## 2. Blocks
 
-![Block diagram: market data enters through SFP+ and passes through PCS/MAC RX, pkt_filter, mold_rx, realign and itch_decode. itch_decode feeds op_fifo and trigger. op_fifo feeds book_core, which exchanges old values with undo_log and sends the best bid to trigger. trigger crosses to the TX clock with go and commit into order_tx, then PCS/MAC TX and SFP+ out](docs/images/architecture_blocks.png)
+![Block diagram: market data enters through SFP+ and passes through PCS/MAC RX, pkt_filter, mold_rx, realign and itch_decode. itch_decode feeds op_fifo and trigger. op_fifo feeds order_book, which exchanges old values with undo_log and sends the best bid to trigger. trigger crosses to the TX clock with go and commit into order_tx, then PCS/MAC TX and SFP+ out](docs/images/architecture_blocks.png)
 
 | Block | What it does |
 | --- | --- |
@@ -42,7 +42,7 @@ Both come from CPU design:
 | `realign` | Shifts each ITCH message so it starts at byte 0. |
 | `itch_decode` | Extracts fields, sending each one on as soon as it arrives instead of waiting for the whole message. |
 | `op_fifo` | 64-entry queue of book operations. Absorbs bursts, and the pause while the book is rolled back. |
-| `book_core` | Every live SPY order, the total shares at each price, and the best bid and ask. |
+| `order_book` | Every live SPY order, the total shares at each price, and the best bid and ask. |
 | `undo_log` | The old value of every book write in the current frame, to restore if the frame was bad. |
 | `trigger` | Raises `go` early, and `commit` once the price confirms the trade. |
 | `order_tx` | Sends a pre-built order frame and fills in the destination IP at the last moment. |

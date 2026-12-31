@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Pouya Hatami
 
-"""Write the operation sets that book_core_tb reads, with the best prices after each operation"""
+"""Write the operation sets that order_book_tb reads, with the best prices after each operation"""
 
 import random
 import sys
@@ -36,7 +36,7 @@ RANDOM_SEED = 2026
 RANDOM_OPERATION_COUNT = 60_000
 DAY_OPERATION_COUNT = 150_000
 
-OUTPUT_DIRECTORY = REPO_ROOT / "build" / "book_core"
+OUTPUT_DIRECTORY = REPO_ROOT / "build" / "order_book"
 DAY_PATH = REPO_ROOT / "build" / "day" / "spy_20191230.itch"
 # The price window that day_to_packets.py works out for this day
 DAY_WINDOW_BASE = 3_024_800
