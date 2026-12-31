@@ -1,53 +1,51 @@
 // SPDX-FileCopyrightText: 2026 Pouya Hatami
 // Connects every block between the Ethernet receiver and the Ethernet transmitter
 
-`default_nettype none
-
 module tick_to_trade_core
     import itch_pkg::*;
     import settings_pkg::*;
 #(
     parameter int CYCLES_PER_SECOND = 161_132_813
 ) (
-    input  var logic         rx_clk,
-    input  var logic         rx_rst,
-    input  var logic         tx_clk,
-    input  var logic         tx_rst,
+    input  logic         rx_clk,
+    input  logic         rx_rst,
+    input  logic         tx_clk,
+    input  logic         tx_rst,
 
-    input  var logic [63:0]  s_axis_tdata,
-    input  var logic [7:0]   s_axis_tkeep,
-    input  var logic         s_axis_tvalid,
-    input  var logic         s_axis_tlast,
-    input  var logic         s_axis_tuser,
+    input  logic [63:0]  s_axis_tdata,
+    input  logic [7:0]   s_axis_tkeep,
+    input  logic         s_axis_tvalid,
+    input  logic         s_axis_tlast,
+    input  logic         s_axis_tuser,
 
-    output var logic [63:0]  m_axis_tdata,
-    output var logic [7:0]   m_axis_tkeep,
-    output var logic         m_axis_tvalid,
-    input  var logic         m_axis_tready,
-    output var logic         m_axis_tlast,
-    output var logic         m_axis_tuser,
+    output logic [63:0]  m_axis_tdata,
+    output logic [7:0]   m_axis_tkeep,
+    output logic         m_axis_tvalid,
+    input  logic         m_axis_tready,
+    output logic         m_axis_tlast,
+    output logic         m_axis_tuser,
 
-    input  var rx_settings_t cfg_rx,
-    input  var tx_settings_t cfg_tx,
-    input  var logic [31:0]  cfg_order_shares,
+    input  rx_settings_t cfg_rx,
+    input  tx_settings_t cfg_tx,
+    input  logic [31:0]  cfg_order_shares,
     // These two must already be in the rx_clk domain
-    input  var logic         cfg_armed,
-    input  var logic         cfg_kill,
+    input  logic         cfg_armed,
+    input  logic         cfg_kill,
 
-    output var logic         halted,
-    output var logic         book_ready,
-    output var logic         stale,
-    output var feed_stale_t  feed_stale_reasons,
-    output var book_stale_t  book_stale_reasons,
-    output var logic         bid_valid,
-    output var logic [31:0]  bid_price,
-    output var logic         ask_valid,
-    output var logic [31:0]  ask_price,
+    output logic         halted,
+    output logic         book_ready,
+    output logic         stale,
+    output feed_stale_t  feed_stale_reasons,
+    output book_stale_t  book_stale_reasons,
+    output logic         bid_valid,
+    output logic [31:0]  bid_price,
+    output logic         ask_valid,
+    output logic [31:0]  ask_price,
     // These mark the start and the end of the latency measurement
-    output var logic         commit,
-    output var logic         exchange_toggle,
-    output var rx_counters_t rx_counters,
-    output var tx_counters_t tx_counters
+    output logic         commit,
+    output logic         exchange_toggle,
+    output rx_counters_t rx_counters,
+    output tx_counters_t tx_counters
 );
 
     // These go from pkt_filter to mold_rx and realign, which read the same input word
@@ -86,7 +84,7 @@ module tick_to_trade_core
     /* verilator lint_on UNUSEDSIGNAL */
     logic             wrong_length;
 
-    // These connect op_fifo and book_core, and tell trigger about both
+    // These connect op_fifo and order_book, and tell trigger about both
     logic             queued_valid;
     logic             queued_ready;
     operation_t       queued_operation;
@@ -194,7 +192,7 @@ module tick_to_trade_core
         .overflow(fifo_overflow)
     );
 
-    book_core book_core (
+    order_book order_book (
         .clk(rx_clk),
         .rst(rx_rst),
         .cfg_window_base(cfg_rx.window_base),
@@ -288,5 +286,3 @@ module tick_to_trade_core
     );
 
 endmodule
-
-`default_nettype wire

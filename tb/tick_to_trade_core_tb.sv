@@ -2,8 +2,6 @@
 // Testbench that replays packets through the whole design and compares the book and the orders
 
 `timescale 1ns / 1ps
-`default_nettype none
-
 module tick_to_trade_core_tb;
 
     import itch_pkg::*;
@@ -511,5 +509,3 @@ module tick_to_trade_core_tb;
     end
 
 endmodule
-
-`default_nettype wire
