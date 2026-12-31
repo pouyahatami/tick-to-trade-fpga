@@ -162,7 +162,7 @@ In the first 10 to 14 minutes after the open, SPY peaked at 1,749 live orders (2
 
 Execute, Cancel and Delete messages carry only the order reference, so the book must look up the order's side, price and shares.
 
-- 8K entries: two banks, each 2,048 sets of 2 ways. A new order goes into the emptier of its two candidate sets.
+- 8K entries: two banks, each with 2,048 rows of 2 orders. A new order goes into the emptier of its two possible rows.
 - Index with an XOR hash of the reference, not its low bits: about 76% of reference numbers are odd.
 - A 16-entry overflow CAM catches the rest. SPY's worst case needed 1 entry.
 

@@ -25,7 +25,7 @@ module order_book
     output book_stale_t m_stale_reasons
 );
 
-    localparam int SET_BITS = 11;
+    localparam int ROW_BITS = 11;
     localparam int LEVEL_BITS = 12;
     localparam int TABLE_SLOTS = 4;
     localparam int OVERFLOW_SLOTS = 16;
@@ -49,17 +49,17 @@ module order_book
         logic [LEVEL_BITS-1:0] level;
     } order_t;
 
-    // Hash an order reference to the set of the order table that holds it, so no search is needed
-    function automatic logic [SET_BITS-1:0] hash_reference_to_set(
+    // Hash an order reference to the row of the order table that holds it, so no search is needed
+    function automatic logic [ROW_BITS-1:0] reference_to_row(
         input logic [63:0] order_reference,
-        input int          bits_between_pieces
+        input int          piece_spacing
     );
-        logic [SET_BITS-1:0] set_number;
-        set_number = '0;
-        for (int piece_start = 0; piece_start < 64; piece_start += bits_between_pieces) begin
-            set_number ^= SET_BITS'(order_reference >> piece_start);
+        logic [ROW_BITS-1:0] row_number;
+        row_number = '0;
+        for (int piece_start = 0; piece_start < 64; piece_start += piece_spacing) begin
+            row_number ^= ROW_BITS'(order_reference >> piece_start);
         end
-        return set_number;
+        return row_number;
     endfunction
 
     function automatic logic [5:0] highest_set_bit(input logic [63:0] bits);
@@ -77,13 +77,13 @@ module order_book
     logic                  clearing;
     logic [LEVEL_BITS-1:0] clear_address;
 
-    // Stage 0: pick the next change and read its two sets of the order table
+    // Stage 0: pick the next change and read its two rows of the order table
     logic                  wait_cycle;
     logic                  second_half;
     logic                  start_change;
     logic                  start_is_add;
     logic [63:0]           start_reference;
-    logic [1:0][SET_BITS-1:0] start_sets;
+    logic [1:0][ROW_BITS-1:0] start_rows;
     logic [31:0]           start_price_offset;
     logic                  start_below_window;
     logic                  start_above_window;
@@ -94,7 +94,7 @@ module order_book
     logic [63:0]           s1_reference;
     logic                  s1_is_buy;
     logic [31:0]           s1_shares;
-    logic [1:0][SET_BITS-1:0] s1_sets;
+    logic [1:0][ROW_BITS-1:0] s1_rows;
     logic [18:0]           s1_price_offset;
     logic                  s1_below_window;
     logic                  s1_above_window;
@@ -116,7 +116,7 @@ module order_book
     logic [63:0]           s2_reference;
     logic                  s2_is_buy;
     logic [31:0]           s2_shares;
-    logic [1:0][SET_BITS-1:0] s2_sets;
+    logic [1:0][ROW_BITS-1:0] s2_rows;
     logic [16:0]           s2_price_offset;
     logic                  s2_price_is_rounded;
     logic                  s2_below_window;
@@ -200,8 +200,8 @@ module order_book
     assign s_operation_ready = start_change && ((s_operation.kind != REPLACE) || second_half);
     assign start_is_add = (s_operation.kind == ADD) || second_half;
     assign start_reference = second_half ? s_operation.new_reference : s_operation.reference;
-    assign start_sets[0] = hash_reference_to_set(start_reference, SET_BITS);
-    assign start_sets[1] = hash_reference_to_set(start_reference, SET_BITS + 2);
+    assign start_rows[0] = reference_to_row(start_reference, ROW_BITS);
+    assign start_rows[1] = reference_to_row(start_reference, ROW_BITS + 2);
     assign start_price_offset = s_operation.price - cfg_window_base;
     assign start_below_window = (s_operation.price < cfg_window_base);
     assign start_above_window = !start_below_window && (start_price_offset >= WINDOW_SIZE);
@@ -240,7 +240,7 @@ module order_book
         s1_reference <= start_reference;
         s1_is_buy <= second_half ? s2_found_order.is_buy : s_operation.is_buy;
         s1_shares <= s_operation.shares;
-        s1_sets <= start_sets;
+        s1_rows <= start_rows;
         s1_price_offset <= start_price_offset[18:0];
         s1_below_window <= start_below_window;
         s1_above_window <= start_above_window;
@@ -248,19 +248,19 @@ module order_book
 
     for (genvar slot = 0; slot < TABLE_SLOTS; slot++) begin : gen_order_table
         simple_dual_port_ram #(
-            .ADDRESS_BITS(SET_BITS),
+            .ADDRESS_BITS(ROW_BITS),
             .DATA_BITS($bits(order_t))
         ) order_ram (
             .*,
             .write_enable(clearing || s2_write[slot]),
-            .write_address(clearing ? clear_address[SET_BITS-1:0] : s2_sets[slot / 2]),
+            .write_address(clearing ? clear_address[ROW_BITS-1:0] : s2_rows[slot / 2]),
             .write_data(clearing ? '0 : s2_new_order),
-            .read_address(start_sets[slot / 2]),
+            .read_address(start_rows[slot / 2]),
             .read_data(table_read_data[slot])
         );
 
         always_ff @(posedge clk) begin
-            bypass[slot] <= s2_write[slot] && (s2_sets[slot / 2] == start_sets[slot / 2]);
+            bypass[slot] <= s2_write[slot] && (s2_rows[slot / 2] == start_rows[slot / 2]);
         end
 
         assign s1_table_orders[slot] = bypass[slot] ? bypass_order : table_read_data[slot];
@@ -287,7 +287,7 @@ module order_book
         end
     end
 
-    // An add goes to the bank whose set is emptier, or to the overflow if both sets are full
+    // An add goes to the bank whose row is emptier, or to the overflow if both rows are full
     always_comb begin
         for (int bank = 0; bank < 2; bank++) begin
             s1_fills[bank] = 2'(s1_orders[2 * bank].valid) + 2'(s1_orders[2 * bank + 1].valid);
@@ -321,7 +321,7 @@ module order_book
         s2_reference <= s1_reference;
         s2_is_buy <= s1_is_buy;
         s2_shares <= s1_shares;
-        s2_sets <= s1_sets;
+        s2_rows <= s1_rows;
         s2_price_offset <= s1_price_offset[18:2];
         s2_price_is_rounded <= (s1_price_offset[1:0] != 2'd0);
         s2_below_window <= s1_below_window;

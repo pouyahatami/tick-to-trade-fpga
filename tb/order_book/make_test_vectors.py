@@ -12,7 +12,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 for module_directory in ("tb/models", "tools"):
     sys.path.insert(0, str(REPO_ROOT / module_directory))
 
-from book_model import LEVEL_COUNT, OVERFLOW_ENTRIES, Book, StaleReason, set_indexes
+from book_model import LEVEL_COUNT, OVERFLOW_ENTRIES, Book, StaleReason, possible_rows
 from day_to_packets import read_messages
 from itch import BookOperation, Kind, decode_operation
 
@@ -75,13 +75,13 @@ def replace(reference: int, new_reference: int, level: int, shares: int = 100,
 
 
 def colliding_references(rng: random.Random, count: int) -> list[int]:
-    """Return references that all belong to the same set in both banks"""
-    # XORing any of these masks into a reference leaves both of its set numbers unchanged
+    """Return references that all belong to the same row in both banks"""
+    # XORing any of these masks into a reference leaves both of its row numbers unchanged
     masks = []
     reduced: dict[int, tuple[int, int]] = {}
     for bit in range(64):
-        first_set, second_set = set_indexes(1 << bit)
-        value, combination = first_set << 11 | second_set, 1 << bit
+        first_row, second_row = possible_rows(1 << bit)
+        value, combination = first_row << 11 | second_row, 1 << bit
         while value and value.bit_length() in reduced:
             other_value, other_combination = reduced[value.bit_length()]
             value ^= other_value
@@ -97,7 +97,7 @@ def colliding_references(rng: random.Random, count: int) -> list[int]:
         for mask in rng.sample(masks, 8):
             reference ^= mask
         references.add(reference)
-    assert len({set_indexes(reference) for reference in references}) == 1
+    assert len({possible_rows(reference) for reference in references}) == 1
     return sorted(references, key=lambda _: rng.random())
 
 
@@ -158,7 +158,7 @@ def directed_scenarios(rng: random.Random) -> list[list[BookOperation]]:
         *([add(1 << bit, middle + bit) for bit in bits] + [delete(1 << bit) for bit in bits]
           for bits in (range(32), range(32, 64))),
     ]
-    # Fill two sets and all but one overflow entry, empty them in another order, then fill them all
+    # Fill two rows and all but one overflow entry, empty them in another order, then fill them all
     references = colliding_references(rng, 4 + OVERFLOW_ENTRIES)
     fill = [add(reference, middle + index) for index, reference in enumerate(references[:-1])]
     scenarios.append(fill + [delete(reference) for reference in
