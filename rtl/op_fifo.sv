@@ -1,22 +1,20 @@
 // SPDX-FileCopyrightText: 2026 Pouya Hatami
 // Queues book operations and flags one that arrives while the queue is full
 
-`default_nettype none
-
 module op_fifo
     import itch_pkg::*;
 (
-    input  var logic       clk,
-    input  var logic       rst,
+    input  logic       clk,
+    input  logic       rst,
 
-    input  var logic       s_operation_valid,
-    input  var operation_t s_operation,
+    input  logic       s_operation_valid,
+    input  operation_t s_operation,
 
-    output var logic       m_operation_valid,
-    input  var logic       m_operation_ready,
-    output var operation_t m_operation,
+    output logic       m_operation_valid,
+    input  logic       m_operation_ready,
+    output operation_t m_operation,
 
-    output var logic       overflow
+    output logic       overflow
 );
 
     localparam int ADDRESS_BITS = 6;
@@ -72,5 +70,3 @@ module op_fifo
     end
 
 endmodule
-
-`default_nettype wire

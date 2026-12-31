@@ -1,42 +1,40 @@
 // SPDX-FileCopyrightText: 2026 Pouya Hatami
 // Reads the fields of each ITCH message for one stock and turns it into a book operation
 
-`default_nettype none
-
 module itch_decode
     import itch_pkg::*;
 (
-    input  var logic             clk,
-    input  var logic             rst,
+    input  logic             clk,
+    input  logic             rst,
 
-    input  var logic [15:0]      cfg_stock_number,
+    input  logic [15:0]      cfg_stock_number,
 
     // The design does not use the time, stock name and firm name in these bytes
     /* verilator lint_off UNUSEDSIGNAL */
-    input  var logic [39:0][7:0] s_message,
+    input  logic [39:0][7:0] s_message,
     /* verilator lint_on UNUSEDSIGNAL */
-    input  var logic             s_message_valid,
-    input  var logic             s_message_done,
-    input  var logic [5:0]       s_bytes_arrived,
-    input  var logic [15:0]      s_message_length,
-    input  var logic [63:0]      s_message_sequence,
+    input  logic             s_message_valid,
+    input  logic             s_message_done,
+    input  logic [5:0]       s_bytes_arrived,
+    input  logic [15:0]      s_message_length,
+    input  logic [63:0]      s_message_sequence,
 
-    input  var logic             s_packet_end,
+    input  logic             s_packet_end,
 
     // Everything but m_halted belongs to the message bytes on the input now
-    output var logic             m_add_known,
-    output var logic             m_shares_known,
-    output var logic             m_operation_valid,
-    output var operation_kind_t  m_kind,
-    output var logic [63:0]      m_reference,
-    output var logic [63:0]      m_new_reference,
-    output var logic             m_is_buy,
-    output var logic [31:0]      m_shares,
-    output var logic [31:0]      m_price,
-    output var logic [63:0]      m_message_sequence,
+    output logic             m_add_known,
+    output logic             m_shares_known,
+    output logic             m_operation_valid,
+    output operation_kind_t  m_kind,
+    output logic [63:0]      m_reference,
+    output logic [63:0]      m_new_reference,
+    output logic             m_is_buy,
+    output logic [31:0]      m_shares,
+    output logic [31:0]      m_price,
+    output logic [63:0]      m_message_sequence,
 
-    output var logic             m_halted,
-    output var logic             m_wrong_length
+    output logic             m_halted,
+    output logic             m_wrong_length
 );
 
     // How many bytes must have arrived before a field can be used
@@ -164,5 +162,3 @@ module itch_decode
     assign m_halted = trading_halted || operational_halted;
 
 endmodule
-
-`default_nettype wire

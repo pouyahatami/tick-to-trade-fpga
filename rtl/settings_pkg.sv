@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Pouya Hatami
 // Settings that the registers give to the design. They may change only while no traffic flows
 
-`default_nettype none
-
 package settings_pkg;
 
     import itch_pkg::*;
@@ -81,5 +79,3 @@ package settings_pkg;
     } rx_status_t;
 
 endpackage
-
-`default_nettype wire

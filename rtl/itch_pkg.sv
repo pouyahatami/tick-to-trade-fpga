@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Pouya Hatami
 // Types shared by the blocks that handle ITCH messages and book operations
 
-`default_nettype none
-
 package itch_pkg;
 
     typedef enum logic [1:0] {
@@ -44,5 +42,3 @@ package itch_pkg;
     } feed_stale_t;
 
 endpackage
-
-`default_nettype wire

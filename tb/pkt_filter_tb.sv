@@ -2,8 +2,6 @@
 // Testbench that checks pkt_filter against the packet sets written by make_test_vectors.py
 
 `timescale 1ns / 1ps
-`default_nettype none
-
 module pkt_filter_tb;
 
     // The RX clock of the 10 Gb/s MAC, 161.13 MHz
@@ -467,5 +465,3 @@ module pkt_filter_tb;
     end
 
 endmodule
-
-`default_nettype wire
