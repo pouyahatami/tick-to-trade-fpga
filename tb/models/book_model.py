@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Pouya Hatami
 
-"""Reference model of book_core: every live order of one stock and its best bid and ask"""
+"""Reference model of order_book: every live order of one stock and its best bid and ask"""
 
 from dataclasses import dataclass
 from enum import Enum

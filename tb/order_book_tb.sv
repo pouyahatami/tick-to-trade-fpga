@@ -1,10 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Pouya Hatami
-// Testbench that checks book_core after every operation written by make_test_vectors.py
+// Testbench that checks order_book after every operation written by make_test_vectors.py
 
 `timescale 1ns / 1ps
-`default_nettype none
-
-module book_core_tb;
+module order_book_tb;
 
     import itch_pkg::*;
 
@@ -43,7 +41,7 @@ module book_core_tb;
     logic        m_settled;
     book_stale_t m_stale_reasons;
 
-    book_core dut (.*);
+    order_book dut (.*);
 
     always #(CLOCK_PERIOD / 2) clk = ~clk;
 
@@ -191,7 +189,7 @@ module book_core_tb;
         string path;
         int    file_handle;
         int    unused_cycles;
-        if (!$value$plusargs("vector_directory=%s", directory)) directory = "build/book_core";
+        if (!$value$plusargs("vector_directory=%s", directory)) directory = "build/order_book";
         path = {directory, "/", file_name};
         file_handle = $fopen({path, ".txt"}, "r");
         file_found = file_handle != 0;
@@ -376,5 +374,3 @@ module book_core_tb;
     end
 
 endmodule
-
-`default_nettype wire
